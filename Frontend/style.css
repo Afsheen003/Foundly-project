@@ -1,6 +1,4 @@
-/* =========================
-   RESET + ROOT
-========================= */
+/* RESET + ROOT */
 * {
   margin: 0;
   padding: 0;
@@ -47,9 +45,7 @@ body {
   min-height: 100vh;
 }
 
-/* =========================
-   AUTH PAGES
-========================= */
+/* AUTH PAGES*/
 body.auth-page,
 body.auth-bg-page {
   min-height: 100vh;
@@ -93,9 +89,7 @@ body.auth-bg-page::after {
   background: rgba(96, 165, 250, 0.08);
 }
 
-/* =========================
-   NAVBAR
-========================= */
+/* NAVBAR */
 .navbar {
   display: flex;
   justify-content: space-between;
@@ -158,9 +152,7 @@ body.auth-bg-page::after {
   width: 100%;
 }
 
-/* =========================
-   PROFILE MENU
-========================= */
+/* PROFILE MENU */
 .profile-menu {
   position: relative;
   display: flex;
@@ -218,9 +210,7 @@ body.auth-bg-page::after {
   color: var(--accent-strong);
 }
 
-/* =========================
-   HERO
-========================= */
+/* HERO*/
 .hero {
   background:
     radial-gradient(circle at 20% 20%, rgba(96, 165, 250, 0.16), transparent 20%),
@@ -288,9 +278,7 @@ body.auth-bg-page::after {
   flex-wrap: wrap;
 }
 
-/* =========================
-   BUTTONS
-========================= */
+/* BUTTONS */
 .btn,
 .custom-file-btn {
   display: inline-flex;
@@ -384,9 +372,7 @@ button:disabled,
   width: 100%;
 }
 
-/* =========================
-   SECTION BASICS
-========================= */
+/* SECTION BASICS */
 .section-heading {
   text-align: center;
   margin-bottom: 40px;
@@ -407,9 +393,7 @@ button:disabled,
   padding: 80px 50px;
 }
 
-/* =========================
-   CARDS
-========================= */
+/* CARDS */
 .features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -542,9 +526,7 @@ button:disabled,
   line-height: 1.7;
 }
 
-/* =========================
-   STEPS
-========================= */
+/*  STEPS*/
 .steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -579,9 +561,7 @@ button:disabled,
   font-weight: 700;
 }
 
-/* =========================
-   FOOTER
-========================= */
+/* FOOTER */
 .footer {
   background: #ffffff;
   color: var(--text-soft);
@@ -590,9 +570,7 @@ button:disabled,
   border-top: 1px solid var(--border);
 }
 
-/* =========================
-   PAGE SHELLS + FORM CONTAINERS
-========================= */
+/* PAGE SHELLS + FORM CONTAINERS*/
 .page-shell,
 .notifications-shell,
 .premium-notifications-shell,
@@ -634,9 +612,7 @@ body.auth-bg-page .form-container {
   box-shadow: 0 24px 44px rgba(15, 23, 42, 0.1);
 }
 
-/* =========================
-   PAGE HEADERS
-========================= */
+/* PAGE HEADERS*/
 .page-header,
 .form-header,
 .admin-lang-bar,
@@ -660,9 +636,7 @@ body.auth-bg-page .form-container {
   margin: 0;
 }
 
-/* =========================
-   INPUTS
-========================= */
+/*INPUTS */
 input,
 textarea,
 select {
@@ -733,9 +707,7 @@ tr:hover td {
   background: rgba(59, 130, 246, 0.04);
 }
 
-/* =========================
-   GRIDS
-========================= */
+/* GRIDS*/
 .item-grid,
 .records-grid,
 .claims-grid {
@@ -907,9 +879,7 @@ tr:hover td {
   color: #0f172a;
 }
 
-/* =========================
-   APP SHELL / SIDEBAR
-========================= */
+/* SIDEBAR*/
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -1005,9 +975,7 @@ tr:hover td {
   padding: 30px;
 }
 
-/* =========================
-   FILTERS + CONTROL ROWS
-========================= */
+/* FILTERS + CONTROL ROWS*/
 .filter-row {
   display: grid;
   grid-template-columns: 1fr 220px 220px;
@@ -1053,9 +1021,7 @@ tr:hover td {
   margin-bottom: 22px;
 }
 
-/* =========================
-   SUMMARY CARDS
-========================= */
+/*SUMMARY CARDS */
 .match-mini-card,
 .summary-card,
 .notification-stat-card,
@@ -1511,9 +1477,7 @@ tr:hover td {
   flex-wrap: wrap;
 }
 
-/* =========================
-   REPORT FORMS
-========================= */
+/* REPORT FORMS*/
 .report-layout {
   display: grid;
   grid-template-columns: 320px 1fr;
@@ -1551,9 +1515,7 @@ tr:hover td {
   gap: 14px;
 }
 
-/* =========================
-   CLAIMS
-========================= */
+/* CLAIMS*/
 .premium-proof-box,
 .premium-review-box,
 .proof-box,
@@ -1577,9 +1539,7 @@ tr:hover td {
   padding: 16px;
 }
 
-/* =========================
-   MATCH RECORDS
-========================= */
+/* MATCH RECORDs */
 .highlight-card {
   border: 2px solid var(--success);
   box-shadow: 0 0 25px rgba(34, 197, 94, 0.14);
@@ -1648,9 +1608,7 @@ tr:hover td {
   animation: fadeInUp 0.6s ease;
 }
 
-/* =========================
-   ACTION BUTTONS
-========================= */
+/* ACTION BUTTONS */
 .action-buttons {
   display: flex;
   gap: 10px;
@@ -1664,9 +1622,7 @@ tr:hover td {
   min-width: 110px;
 }
 
-/* =========================
-   ADMIN DASHBOARD SPECIFIC
-========================= */
+/*ADMIN DASHBOARD SPECIFIC */
 .admin-panel,
 .quick-actions-panel {
   background: rgba(255, 255, 255, 0.9);
@@ -1821,9 +1777,7 @@ tr:hover td {
   color: #0f172a;
 }
 
-/* =========================
-   AUTH EXTRAS
-========================= */
+/* AUTH EXTRAS*/
 .back-home-btn {
   display: inline-flex;
   align-items: center;
@@ -2198,9 +2152,7 @@ select {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
-/* =========================
-   USER DASHBOARD FINAL FIX
-========================= */
+/*USER DASHBOARD */
 
 .dashboard-layout {
   display: flex;
@@ -2457,9 +2409,7 @@ select {
     grid-template-columns: 1fr;
   }
 }
-/* =========================
-   USER DASHBOARD TOGGLE SIDEBAR
-========================= */
+/* USER DASHBOARD TOGGLE SIDEBAR */
 
 .dashboard-layout {
   display: flex;
@@ -2659,9 +2609,7 @@ select {
     padding: 20px;
   }
 }
-/* =========================
-   USER DASHBOARD UPGRADE
-========================= */
+/*USER DASHBOARD UPGRADE*/
 
 .dashboard-layout {
   display: flex;
