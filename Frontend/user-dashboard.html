@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - User Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="header-left">
+        <button class="menu-toggle" @click="toggleSidebar">☰</button>
+        <div class="logo">Foundly</div>
+      </div>
+
+      <nav>
+        <a href="#" @click.prevent="activeTab='overview'">{{ tr.dashboard }}</a>
+        <a href="report-lost.html">{{ tr.reportLostItem }}</a>
+        <a href="report-found.html">{{ tr.reportFoundItem }}</a>
+        <a href="notifications.html">
+          {{ tr.notifications }}
+          <span v-if="unreadCount > 0" class="badge-notify">{{ unreadCount }}</span>
+        </a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="my-reports.html">{{ tr.myReports }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <div class="dashboard-layout">
+      <aside class="mini-sidebar" :class="{ open: sidebarOpen }">
+        <div class="sidebar-top">
+          <h3>{{ tr.account }}</h3>
+          <button class="sidebar-close" @click="toggleSidebar">✕</button>
+        </div>
+
+        <div class="sidebar-profile-box">
+          <div v-if="profilePicture" class="sidebar-avatar-wrap">
+            <img :src="profilePicture" class="sidebar-avatar">
+          </div>
+          <div v-else class="sidebar-avatar-empty">
+            {{ tr.noPicture }}
+          </div>
+
+          <h4>{{ userName }}</h4>
+          <p>{{ userEmail }}</p>
+        </div>
+
+        <div class="sidebar-links">
+          <a href="#" @click.prevent="openTab('profile')">{{ tr.profile }}</a>
+          <a href="#" @click.prevent="openTab('claims')">{{ tr.myClaims }}</a>
+          <a href="#" @click.prevent="openTab('password')">{{ tr.changePassword }}</a>
+        </div>
+
+        <div class="lang-switch-box">
+          <button class="lang-btn" @click="setDashboardLanguage('en')">EN</button>
+          <button class="lang-btn" @click="setDashboardLanguage('ar')">AR</button>
+        </div>
+      </aside>
+
+      <main class="dashboard-main">
+
+        <!-- OVERVIEW -->
+        <section v-if="activeTab === 'overview'">
+          <div class="user-dashboard-banner">
+            <div class="banner-left">
+              <span class="dashboard-hero-badge">User Dashboard</span>
+
+              <h1>
+                {{ tr.welcomeBack }},
+                <span class="highlight-name">{{ userName }}</span>
+              </h1>
+
+              <p>
+                Manage your lost items, found reports, claims, and notifications
+                all in one intelligent system.
+              </p>
+            </div>
+
+            <div class="dashboard-banner-icon">
+              🔍
+            </div>
+          </div>
+
+          <div class="dashboard">
+            <div class="stat-card">
+              <h3>{{ tr.yourLostReports }}</h3>
+              <p>{{ stats.lost }}</p>
+            </div>
+
+            <div class="stat-card">
+              <h3>{{ tr.yourFoundReports }}</h3>
+              <p>{{ stats.found }}</p>
+            </div>
+
+            <div class="stat-card">
+              <h3>{{ tr.yourClaims }}</h3>
+              <p>{{ stats.claims }}</p>
+            </div>
+
+            <div class="stat-card">
+              <h3>{{ tr.notifications }}</h3>
+              <p>{{ stats.notifications }}</p>
+            </div>
+          </div>
+
+          <div class="quick-actions-panel">
+            <div class="quick-actions-header">
+              <h2>{{ tr.quickActions }}</h2>
+              <p>{{ tr.quickActionsDesc }}</p>
+            </div>
+
+            <div class="quick-actions-grid">
+              <a href="report-lost.html" class="quick-action-card">
+                <div>
+                  <div class="quick-action-icon">📄</div>
+                  <h3>{{ tr.reportLostItem }}</h3>
+                  <p>{{ tr.reportLostDesc }}</p>
+                </div>
+              </a>
+
+              <a href="report-found.html" class="quick-action-card">
+                <div>
+                  <div class="quick-action-icon">📦</div>
+                  <h3>{{ tr.reportFoundItem }}</h3>
+                  <p>{{ tr.reportFoundDesc }}</p>
+                </div>
+              </a>
+
+              <a href="match-records.html" class="quick-action-card">
+                <div>
+                  <div class="quick-action-icon">🎯</div>
+                  <h3>{{ tr.matchRecords }}</h3>
+                  <p>{{ tr.matchDesc }}</p>
+                </div>
+              </a>
+
+              <a href="notifications.html" class="quick-action-card">
+                <div>
+                  <div class="quick-action-icon">🔔</div>
+                  <h3>{{ tr.notifications }}</h3>
+                  <p>{{ tr.notificationsDesc }}</p>
+                </div>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROFILE -->
+        <section v-if="activeTab === 'profile'" class="form-container settings-card">
+          <h2>{{ tr.profileSettings }}</h2>
+
+          <div class="profile-settings-grid">
+            <div>
+              <div v-if="profilePicture" class="profile-image-box">
+                <img :src="profilePicture" class="profile-large">
+              </div>
+              <div v-else class="profile-image-empty">
+                {{ tr.noPicture }}
+              </div>
+
+              <div class="profile-action-group">
+                <label class="custom-file-btn">
+                  {{ tr.uploadDisplayPicture }}
+                  <input type="file" class="hidden-file-input" accept="image/*" @change="handleProfilePictureUpload">
+                </label>
+
+                <button class="remove-photo-btn" @click="removeProfilePicture" :disabled="!profilePicture">
+                  {{ tr.removeDisplayPicture }}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="report-label">{{ tr.fullName }}</label>
+              <input type="text" v-model="profileName" :placeholder="tr.fullName">
+
+              <label class="report-label">{{ tr.email }}</label>
+              <input type="email" :value="userEmail" disabled>
+
+              <button class="btn" @click="saveProfile">{{ tr.saveProfile }}</button>
+
+              <p v-if="profileMessage" class="success-msg">{{ profileMessage }}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- CLAIMS -->
+        <section v-if="activeTab === 'claims'" class="form-container">
+          <h2>{{ tr.myClaims }}</h2>
+
+          <div v-if="userClaims.length === 0" class="empty-state">
+            <h3>{{ tr.noClaims }}</h3>
+          </div>
+
+          <div v-else class="records-grid">
+            <div class="card" v-for="claim in userClaims" :key="claim.id">
+              <h3>{{ claim.itemName }}</h3>
+              <p>{{ claim.description }}</p>
+
+              <span
+                class="badge"
+                :class="claim.status === 'Approved' ? 'badge-approved' : (claim.status === 'Rejected' ? 'badge-rejected' : 'badge-pending')"
+              >
+                {{ translateStatus(claim.status) }}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- PASSWORD -->
+        <section v-if="activeTab === 'password'" class="form-container">
+          <h2>{{ tr.changePassword }}</h2>
+
+          <label class="report-label">{{ tr.currentPassword }}</label>
+          <input type="password" v-model="passwordForm.currentPassword" :placeholder="tr.currentPassword">
+
+          <label class="report-label">{{ tr.newPassword }}</label>
+          <input type="password" v-model="passwordForm.newPassword" :placeholder="tr.newPassword">
+
+          <label class="report-label">{{ tr.confirmPassword }}</label>
+          <input type="password" v-model="passwordForm.confirmPassword" :placeholder="tr.confirmPassword">
+
+          <button class="btn" @click="changePassword">{{ tr.updatePassword }}</button>
+
+          <p v-if="passwordMessage" :class="passwordMessageClass">{{ passwordMessage }}</p>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        activeTab: "overview",
+        sidebarOpen: false,
+        unreadCount: 0,
+        profileName: "",
+        userName: "",
+        userEmail: "",
+        profilePicture: "",
+        profileMessage: "",
+        passwordMessage: "",
+        passwordMessageClass: "success-msg",
+        userClaims: [],
+        stats: {
+          lost: 0,
+          found: 0,
+          claims: 0,
+          notifications: 0
+        },
+        passwordForm: {
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: ""
+        },
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            reportLostItem: "Report Lost Item",
+            reportFoundItem: "Report Found Item",
+            notifications: "Notifications",
+            matchRecords: "Match Records",
+            myReports: "My Reports",
+            logout: "Logout",
+            account: "Account",
+            noPicture: "No Picture",
+            profile: "Profile",
+            myClaims: "My Claims",
+            changePassword: "Change Password",
+            welcomeBack: "Welcome back",
+            heroText: "Manage your reports, claims, and updates from one place.",
+            yourLostReports: "Your Lost Reports",
+            yourFoundReports: "Your Found Reports",
+            yourClaims: "Your Claims",
+            quickActions: "Quick Actions",
+            quickActionsDesc: "Jump directly into the main user actions.",
+            reportLostDesc: "Submit a lost item report.",
+            reportFoundDesc: "Submit a found item report.",
+            matchDesc: "Review possible item matches.",
+            notificationsDesc: "Check your latest updates.",
+            profileSettings: "Profile Settings",
+            fullName: "Full Name",
+            email: "Email",
+            saveProfile: "Save Profile",
+            uploadDisplayPicture: "Upload Display Picture",
+            removeDisplayPicture: "Remove Display Picture",
+            noClaims: "No claims submitted yet.",
+            currentPassword: "Current Password",
+            newPassword: "New Password",
+            confirmPassword: "Confirm New Password",
+            updatePassword: "Update Password",
+            pending: "Pending",
+            approved: "Approved",
+            rejected: "Rejected",
+            profileSaved: "Profile updated successfully.",
+            passwordMismatch: "Passwords do not match.",
+            passwordUpdated: "Password updated successfully.",
+            passwordFailed: "Failed to update password.",
+            profileFailed: "Failed to update profile."
+          },
+          ar: {
+            dashboard: "لوحة التحكم",
+            reportLostItem: "الإبلاغ عن عنصر مفقود",
+            reportFoundItem: "الإبلاغ عن عنصر تم العثور عليه",
+            notifications: "الإشعارات",
+            matchRecords: "سجلات التطابق",
+            myReports: "تقاريري",
+            logout: "تسجيل الخروج",
+            account: "الحساب",
+            noPicture: "لا توجد صورة",
+            profile: "الملف الشخصي",
+            myClaims: "مطالباتي",
+            changePassword: "تغيير كلمة المرور",
+            welcomeBack: "مرحبًا بعودتك",
+            heroText: "قم بإدارة بلاغاتك ومطالباتك وتحديثاتك من مكان واحد.",
+            yourLostReports: "بلاغاتك المفقودة",
+            yourFoundReports: "بلاغاتك المعثور عليها",
+            yourClaims: "مطالباتك",
+            quickActions: "إجراءات سريعة",
+            quickActionsDesc: "انتقل مباشرة إلى أهم الإجراءات.",
+            reportLostDesc: "أرسل بلاغ عنصر مفقود.",
+            reportFoundDesc: "أرسل بلاغ عنصر معثور عليه.",
+            matchDesc: "راجع التطابقات المحتملة.",
+            notificationsDesc: "تحقق من أحدث التحديثات.",
+            profileSettings: "إعدادات الملف الشخصي",
+            fullName: "الاسم الكامل",
+            email: "البريد الإلكتروني",
+            saveProfile: "حفظ الملف الشخصي",
+            uploadDisplayPicture: "رفع صورة العرض",
+            removeDisplayPicture: "إزالة صورة العرض",
+            noClaims: "لا توجد مطالبات حتى الآن.",
+            currentPassword: "كلمة المرور الحالية",
+            newPassword: "كلمة المرور الجديدة",
+            confirmPassword: "تأكيد كلمة المرور الجديدة",
+            updatePassword: "تحديث كلمة المرور",
+            pending: "قيد الانتظار",
+            approved: "تمت الموافقة",
+            rejected: "مرفوض",
+            profileSaved: "تم تحديث الملف الشخصي بنجاح.",
+            passwordMismatch: "كلمتا المرور غير متطابقتين.",
+            passwordUpdated: "تم تحديث كلمة المرور بنجاح.",
+            passwordFailed: "فشل تحديث كلمة المرور.",
+            profileFailed: "فشل تحديث الملف الشخصي."
+          }
+        }
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        }
+      },
+
+      async mounted() {
+        const user = getCurrentUser();
+        this.applyLang();
+
+        if (!user) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        this.userName = user.name || user.fullName || "User";
+        this.profileName = this.userName;
+        this.userEmail = user.email || "";
+        this.profilePicture = user.profilePicture || "";
+
+        await this.loadDashboardData();
+        await this.loadUserClaims();
+        await this.updateUnread();
+      },
+
+      methods: {
+        applyLang() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.lang = this.currentLang;
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+        },
+
+        setDashboardLanguage(lang) {
+          this.currentLang = lang;
+          this.applyLang();
+        },
+
+        toggleSidebar() {
+          this.sidebarOpen = !this.sidebarOpen;
+        },
+
+        openTab(tab) {
+          this.activeTab = tab;
+          this.sidebarOpen = false;
+        },
+
+        translateStatus(status) {
+          if (status === "Approved") return this.tr.approved;
+          if (status === "Rejected") return this.tr.rejected;
+          return this.tr.pending;
+        },
+
+        async parseJsonSafe(res) {
+          const text = await res.text();
+          try {
+            return JSON.parse(text);
+          } catch {
+            return [];
+          }
+        },
+
+        async loadDashboardData() {
+          const currentUser = getCurrentUser();
+          if (!currentUser) return;
+
+          try {
+            const [lostRes, foundRes] = await Promise.all([
+              fetch("http://localhost:5000/api/lost-items"),
+              fetch("http://localhost:5000/api/found-items")
+            ]);
+
+            const lostItems = await this.parseJsonSafe(lostRes);
+            const foundItems = await this.parseJsonSafe(foundRes);
+
+            this.stats.lost = (Array.isArray(lostItems) ? lostItems : []).filter(
+              i => (i.userEmail || i.email) === currentUser.email
+            ).length;
+
+            this.stats.found = (Array.isArray(foundItems) ? foundItems : []).filter(
+              i => (i.userEmail || i.email) === currentUser.email
+            ).length;
+          } catch (err) {
+            console.error("Dashboard data error:", err);
+          }
+        },
+
+        async loadUserClaims() {
+          const currentUser = getCurrentUser();
+          if (!currentUser) return;
+
+          try {
+            const res = await fetch("http://localhost:5000/api/claims");
+            const claims = await this.parseJsonSafe(res);
+
+            this.userClaims = (Array.isArray(claims) ? claims : [])
+              .filter(c => String(c.userEmail || "").toLowerCase() === String(currentUser.email || "").toLowerCase())
+              .map(c => ({
+                ...c,
+                id: c._id || c.id
+              }));
+
+            this.stats.claims = this.userClaims.length;
+          } catch (err) {
+            console.error("Claims load error:", err);
+            this.userClaims = [];
+            this.stats.claims = 0;
+          }
+        },
+
+        async updateUnread() {
+          const currentUser = getCurrentUser();
+          if (!currentUser) return;
+
+          try {
+            this.unreadCount = await getUnreadNotificationsCountAsync(currentUser.email);
+            this.stats.notifications = this.unreadCount;
+          } catch (err) {
+            console.error("Unread notification error:", err);
+            this.unreadCount = 0;
+            this.stats.notifications = 0;
+          }
+        },
+
+        handleProfilePictureUpload(event) {
+          const file = event.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = e => {
+            this.profilePicture = e.target.result;
+
+            const user = getCurrentUser();
+            if (!user) return;
+
+            user.profilePicture = this.profilePicture;
+            updateUserInStorage(user);
+          };
+          reader.readAsDataURL(file);
+        },
+
+        removeProfilePicture() {
+          this.profilePicture = "";
+
+          const user = getCurrentUser();
+          if (!user) return;
+
+          delete user.profilePicture;
+          updateUserInStorage(user);
+        },
+
+        saveProfile() {
+          const success = updateUserName(this.profileName);
+
+          if (success) {
+            this.userName = this.profileName;
+            this.profileMessage = this.tr.profileSaved;
+          } else {
+            this.profileMessage = this.tr.profileFailed;
+          }
+        },
+
+        changePassword() {
+          if (this.passwordForm.newPassword !== this.passwordForm.confirmPassword) {
+            this.passwordMessage = this.tr.passwordMismatch;
+            this.passwordMessageClass = "error-msg";
+            return;
+          }
+
+          const result = updateUserPassword(
+            this.passwordForm.currentPassword,
+            this.passwordForm.newPassword
+          );
+
+          if (result.success) {
+            this.passwordMessage = this.tr.passwordUpdated;
+            this.passwordMessageClass = "success-msg";
+            this.passwordForm.currentPassword = "";
+            this.passwordForm.newPassword = "";
+            this.passwordForm.confirmPassword = "";
+          } else {
+            this.passwordMessage = this.tr.passwordFailed;
+            this.passwordMessageClass = "error-msg";
+          }
+        },
+
+        logout() {
+          logoutUser();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

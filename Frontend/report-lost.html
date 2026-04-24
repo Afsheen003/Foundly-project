@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Report Lost Item</title>
+
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body>
+<div id="app">
+
+<!-- NAVBAR -->
+<header class="navbar">
+  <div class="logo">Foundly</div>
+  <nav>
+    <a href="user-dashboard.html">{{ tr.dashboard }}</a>
+    <a href="report-lost.html">{{ tr.reportLost }}</a>
+    <a href="report-found.html">{{ tr.reportFound }}</a>
+    <a href="notifications.html">
+      {{ tr.notifications }}
+      <span v-if="unreadCount > 0" class="badge-notify">{{ unreadCount }}</span>
+    </a>
+    <a href="match-records.html">{{ tr.matchRecords }}</a>
+    <a href="my-reports.html">{{ tr.myReports }}</a>
+    <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+  </nav>
+</header>
+
+<!-- PAGE -->
+<section class="report-page-shell">
+
+  <!-- HERO -->
+  <div class="report-hero-card">
+    <div>
+      <p class="report-page-tag">{{ tr.lostTag }}</p>
+      <h1>{{ tr.heroTitle }}</h1>
+      <p>{{ tr.heroText }}</p>
+    </div>
+
+    <select v-model="currentLang" @change="applyLang" class="lang-dropdown">
+      <option value="en">English</option>
+      <option value="ar">العربية</option>
+    </select>
+  </div>
+
+  <!-- LAYOUT -->
+  <div class="report-layout">
+
+    <!-- LEFT INFO -->
+    <div class="report-info-panel">
+
+      <div class="report-info-card">
+        <h3>{{ tr.tipsTitle }}</h3>
+        <ul class="report-tips">
+          <li>{{ tr.tip1 }}</li>
+          <li>{{ tr.tip2 }}</li>
+          <li>{{ tr.tip3 }}</li>
+          <li>{{ tr.tip4 }}</li>
+        </ul>
+      </div>
+
+      <div class="report-info-card">
+        <h3>{{ tr.whatIncluded }}</h3>
+
+        <div class="mini-info-grid">
+          <div class="mini-info-box"><span>{{ tr.itemName }}</span></div>
+          <div class="mini-info-box"><span>{{ tr.color }}</span></div>
+          <div class="mini-info-box"><span>{{ tr.place }}</span></div>
+          <div class="mini-info-box"><span>{{ tr.dateLost }}</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT FORM -->
+    <div class="report-form-card">
+
+      <h2>{{ tr.formHeading }}</h2>
+      <p class="helper-text">{{ tr.formText }}</p>
+
+      <p v-if="message" :class="messageClass">{{ message }}</p>
+
+      <form @submit.prevent="submitLostItem">
+
+        <div class="report-form-grid">
+
+          <div>
+            <label class="report-label">{{ tr.itemName }}</label>
+            <input type="text" v-model="lostItem.itemName" :placeholder="tr.itemNamePlaceholder" required />
+          </div>
+
+          <div>
+            <label class="report-label">{{ tr.color }}</label>
+            <input type="text" v-model="lostItem.color" :placeholder="tr.colorPlaceholder" required />
+          </div>
+
+          <div>
+            <label class="report-label">{{ tr.place }}</label>
+            <input type="text" v-model="lostItem.place" :placeholder="tr.placePlaceholder" required />
+          </div>
+
+          <div>
+            <label class="report-label">{{ tr.dateLost }}</label>
+            <input type="date" v-model="lostItem.date" required />
+          </div>
+
+        </div>
+
+        <label class="report-label">{{ tr.description }}</label>
+        <textarea v-model="lostItem.description" :placeholder="tr.descriptionPlaceholder" required></textarea>
+
+        <label class="report-label">{{ tr.uploadImage }}</label>
+        <input type="file" @change="handleImageUpload" accept="image/*" />
+
+        <div v-if="imagePreview" class="image-preview-box">
+          <img :src="imagePreview" class="image-preview" />
+        </div>
+
+        <button type="submit" class="btn" :disabled="loading">
+          {{ loading ? tr.submitting : tr.submit }}
+        </button>
+
+      </form>
+    </div>
+
+  </div>
+</section>
+
+</div>
+
+<script src="script.js"></script>
+
+<script>
+new Vue({
+  el: "#app",
+
+  data: {
+    lostItem: {
+      itemName: "",
+      color: "",
+      place: "",
+      date: "",
+      description: "",
+      image: ""
+    },
+
+    imagePreview: "",
+    message: "",
+    messageClass: "success-msg",
+    unreadCount: 0,
+    loading: false,
+
+    currentLang: localStorage.getItem("foundlyLanguage") || "en",
+
+    translations: {
+      en: {
+        dashboard: "Dashboard",
+        reportLost: "Report Lost Item",
+        reportFound: "Report Found Item",
+        notifications: "Notifications",
+        matchRecords: "Match Records",
+        myReports: "My Reports",
+        logout: "Logout",
+
+        lostTag: "Lost Item Report",
+        heroTitle: "Report a Lost Item",
+        heroText: "Enter clear and accurate details so Foundly can identify strong matches faster and help recover your item.",
+
+        formHeading: "Lost Item Details",
+        formText: "Provide complete information to improve matching accuracy.",
+
+        tipsTitle: "Helpful tips",
+        tip1: "Use the correct item name",
+        tip2: "Mention the location clearly",
+        tip3: "Add unique features",
+        tip4: "Upload an image if possible",
+
+        whatIncluded: "Suggested details",
+        itemName: "Item Name",
+        color: "Color",
+        place: "Place",
+        dateLost: "Date Lost",
+        description: "Description",
+        uploadImage: "Upload Image",
+
+        itemNamePlaceholder: "e.g. Wallet",
+        colorPlaceholder: "e.g. Black",
+        placePlaceholder: "e.g. Library",
+        descriptionPlaceholder: "Describe your item...",
+
+        submit: "Submit Lost Item",
+        submitting: "Submitting...",
+        success: "Lost item submitted successfully.",
+        error: "Error submitting item"
+      },
+
+      ar: {
+        dashboard: "لوحة التحكم",
+        reportLost: "الإبلاغ عن مفقود",
+        reportFound: "الإبلاغ عن معثور",
+        notifications: "الإشعارات",
+        matchRecords: "سجلات التطابق",
+        myReports: "تقاريري",
+        logout: "تسجيل الخروج",
+
+        lostTag: "بلاغ مفقود",
+        heroTitle: "الإبلاغ عن عنصر مفقود",
+        heroText: "أدخل تفاصيل واضحة لزيادة فرص العثور على العنصر.",
+
+        formHeading: "تفاصيل العنصر",
+        formText: "قدّم معلومات دقيقة لتحسين المطابقة.",
+
+        tipsTitle: "نصائح",
+        tip1: "اكتب اسم العنصر بدقة",
+        tip2: "حدد الموقع",
+        tip3: "اذكر التفاصيل المميزة",
+        tip4: "أضف صورة إن وجدت",
+
+        whatIncluded: "تفاصيل مقترحة",
+        itemName: "اسم العنصر",
+        color: "اللون",
+        place: "المكان",
+        dateLost: "التاريخ",
+        description: "الوصف",
+        uploadImage: "رفع صورة",
+
+        itemNamePlaceholder: "مثال: محفظة",
+        colorPlaceholder: "مثال: أسود",
+        placePlaceholder: "مثال: المكتبة",
+        descriptionPlaceholder: "صف العنصر...",
+
+        submit: "إرسال",
+        submitting: "جارٍ الإرسال...",
+        success: "تم الإرسال بنجاح",
+        error: "حدث خطأ"
+      }
+    }
+  },
+
+  computed: {
+    tr() {
+      return this.translations[this.currentLang];
+    }
+  },
+
+  mounted() {
+    const user = getCurrentUser();
+    this.applyLang();
+
+    if (!user) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    this.updateUnread();
+    window.addEventListener("focus", this.updateUnread);
+  },
+
+  methods: {
+    applyLang() {
+      localStorage.setItem("foundlyLanguage", this.currentLang);
+      document.documentElement.lang = this.currentLang;
+      document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+    },
+
+    async updateUnread() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      try {
+        this.unreadCount = await getUnreadNotificationsCountAsync(user.email);
+      } catch {
+        this.unreadCount = 0;
+      }
+    },
+
+    handleImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = ev => {
+        this.lostItem.image = ev.target.result;
+        this.imagePreview = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    },
+
+    async submitLostItem() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      this.loading = true;
+      this.message = "";
+
+      try {
+        const res = await fetch("http://localhost:5000/api/lost-items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...this.lostItem,
+            userEmail: user.email,
+            userName: user.name || "User",
+            reportStatus: "Pending"
+          })
+        });
+
+        if (!res.ok) throw new Error();
+
+        this.message = this.tr.success;
+        this.messageClass = "success-msg";
+
+        this.lostItem = { itemName:"", color:"", place:"", date:"", description:"", image:"" };
+        this.imagePreview = "";
+
+      } catch {
+        this.message = this.tr.error;
+        this.messageClass = "error-msg";
+      }
+
+      this.loading = false;
+    },
+
+    logout() {
+      logoutUser();
+    }
+  }
+});
+</script>
+
+</body>
+</html>

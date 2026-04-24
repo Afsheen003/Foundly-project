@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundly - Register</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body class="auth-page">
+  <div id="app">
+    <div class="form-container small auth-form-box">
+
+      <!--Language Switch -->
+      <div style="position:absolute; top:15px; right:20px;">
+        <div v-html="getLanguageSwitcher()"></div>
+      </div>
+
+      <a href="index.html" class="back-home-btn">← {{ t('backHome') }}</a>
+
+      <div class="logo-title">Foundly</div>
+      <h2>{{ t('createAccount') }}</h2>
+      <p class="auth-subtitle">{{ t('registerSubtitle') }}</p>
+
+      <form @submit.prevent="registerUser">
+        <input type="text" v-model="fullName" :placeholder="t('fullName')" required />
+        <input type="email" v-model="email" :placeholder="t('email')" required />
+        <input type="password" v-model="password" :placeholder="t('password')" required />
+
+        <button type="submit" class="btn auth-submit-btn">
+          {{ t('register') }}
+        </button>
+      </form>
+
+      <p v-if="message" :class="messageClass">{{ message }}</p>
+
+      <p class="helper-text">
+        {{ t('alreadyAccount') }}
+        <a href="login.html">{{ t('loginHere') }}</a>
+      </p>
+
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        fullName: "",
+        email: "",
+        password: "",
+        message: "",
+        messageClass: "success-msg"
+      },
+
+      methods: {
+        t(key) {
+          return t(key);
+        },
+        getLanguageSwitcher() {
+          return getLanguageOptionsHTML();
+        },
+
+        registerUser() {
+          this.message = "";
+
+          const users = getUsers();
+          const normalizedEmail = this.email.trim().toLowerCase();
+          const normalizedPassword = this.password.trim();
+          const normalizedName = this.fullName.trim();
+
+          const existingUser = users.find(
+            user => user.email && user.email.trim().toLowerCase() === normalizedEmail
+          );
+
+          if (existingUser) {
+            this.message = this.t('emailExists');
+            this.messageClass = "error-msg";
+            return;
+          }
+
+          const newUser = {
+            fullName: normalizedName,
+            name: normalizedName,
+            email: normalizedEmail,
+            password: normalizedPassword,
+            profilePicture: ""
+          };
+
+          users.push(newUser);
+          saveUsers(users);
+
+          this.message = this.t('registerSuccess');
+          this.messageClass = "success-msg";
+
+          this.fullName = "";
+          this.email = "";
+          this.password = "";
+        }
+      }
+    });
+  </script>
+</body>
+</html>

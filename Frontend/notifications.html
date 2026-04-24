@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Notifications</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly</div>
+      <nav>
+        <a href="user-dashboard.html">{{ tr.dashboard }}</a>
+        <a href="report-lost.html">{{ tr.reportLostItem }}</a>
+        <a href="report-found.html">{{ tr.reportFoundItem }}</a>
+        <a href="notifications.html">
+          {{ tr.notifications }}
+          <span v-if="unreadCount > 0" class="badge-notify">{{ unreadCount }}</span>
+        </a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="my-reports.html">{{ tr.myReports }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <section class="notifications-shell premium-notifications-shell">
+      <div class="notifications-hero">
+        <div>
+          <p class="notifications-tag">{{ tr.centerTag }}</p>
+          <h1>{{ tr.notifications }}</h1>
+          <p>{{ tr.notificationsDesc }}</p>
+        </div>
+
+        <div class="notifications-topbar-actions premium-actions">
+          <select v-model="typeFilter" class="notifications-select">
+            <option value="">{{ tr.allNotifications }}</option>
+            <option value="match_found">{{ tr.matchUpdate }}</option>
+            <option value="claim_approved">{{ tr.claimApproved }}</option>
+            <option value="claim_rejected">{{ tr.claimRejected }}</option>
+            <option value="report_approved">{{ tr.reportApproved }}</option>
+            <option value="report_rejected">{{ tr.reportRejected }}</option>
+            <option value="manual">{{ tr.general }}</option>
+          </select>
+
+          <select v-model="currentLang" @change="applyLanguageDirection" class="notifications-select lang-dropdown">
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="notification-stats-row">
+        <div class="notification-stat-card">
+          <h4>{{ tr.total }}</h4>
+          <p>{{ notifications.length }}</p>
+        </div>
+        <div class="notification-stat-card">
+          <h4>{{ tr.unread }}</h4>
+          <p>{{ unreadCount }}</p>
+        </div>
+        <div class="notification-stat-card">
+          <h4>{{ tr.filtered }}</h4>
+          <p>{{ filteredNotifications.length }}</p>
+        </div>
+      </div>
+
+      <div class="notifications-panel premium-notifications-panel">
+        <div v-if="loading" class="notifications-empty">
+          <div class="notifications-empty-icon">⏳</div>
+          <h3>{{ tr.loadingNotifications }}</h3>
+          <p>{{ tr.loadingPleaseWait }}</p>
+        </div>
+
+        <div v-else-if="filteredNotifications.length === 0" class="notifications-empty premium-empty">
+          <div class="notifications-empty-icon">🔔</div>
+          <h3>{{ tr.noNotificationsYet }}</h3>
+          <p>{{ tr.noNotificationsText }}</p>
+        </div>
+
+        <div v-else class="notifications-modern-list">
+          <div
+            class="notification-modern-card premium-notification-card"
+            :class="{ unread: !note.isRead }"
+            v-for="note in filteredNotifications"
+            :key="note.id"
+            @click="markAsRead(note.id)"
+          >
+            <div class="notification-modern-left premium-left">
+              <div class="notification-unread-dot" v-if="!note.isRead"></div>
+
+              <span v-if="note.type === 'match_found'" class="badge badge-medium">{{ tr.matchUpdate }}</span>
+              <span v-else-if="note.type === 'claim_approved'" class="badge badge-approved">{{ tr.claimApproved }}</span>
+              <span v-else-if="note.type === 'claim_rejected'" class="badge badge-rejected">{{ tr.claimRejected }}</span>
+              <span v-else-if="note.type === 'report_approved'" class="badge badge-approved">{{ tr.reportApproved }}</span>
+              <span v-else-if="note.type === 'report_rejected'" class="badge badge-rejected">{{ tr.reportRejected }}</span>
+              <span v-else class="badge badge-low">{{ tr.general }}</span>
+            </div>
+
+            <div class="notification-modern-content">
+              <div class="notification-modern-head premium-head">
+                <div class="notification-head-main">
+                  <h3>{{ translateTitle(note.title, note.type) }}</h3>
+
+                  <div v-if="getClaimItemType(note.message)" class="notification-mini-badges">
+                    <span
+                      class="badge"
+                      :class="getClaimItemType(note.message) === 'lost' ? 'badge-low' : 'badge-high'"
+                    >
+                      {{ getClaimItemType(note.message) === 'lost' ? tr.lostItem : tr.foundItem }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="notification-actions premium-actions-right">
+                  <span class="notification-modern-date">{{ formatDate(note.createdAt) }}</span>
+
+                  <button class="notif-delete-btn premium-delete-btn" @click.stop="deleteNotification(note.id)">
+                    🗑️
+                  </button>
+                </div>
+              </div>
+
+              <p class="notification-message">{{ translateMessage(note.message) }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        notifications: [],
+        typeFilter: "",
+        unreadCount: 0,
+        loading: false,
+        notificationInterval: null,
+        lastUnreadCount: 0,
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            reportLostItem: "Report Lost Item",
+            reportFoundItem: "Report Found Item",
+            notifications: "Notifications",
+            matchRecords: "Match Records",
+            myReports: "My Reports",
+            logout: "Logout",
+
+            centerTag: "Notification Center",
+            notificationsDesc: "Stay updated with report approvals, claims, and match alerts.",
+            allNotifications: "All Notifications",
+            matchUpdate: "Match Update",
+            claimApproved: "Claim Approved",
+            claimRejected: "Claim Rejected",
+            reportApproved: "Report Approved",
+            reportRejected: "Report Rejected",
+            general: "General",
+            lostItem: "Lost Item",
+            foundItem: "Found Item",
+            total: "Total",
+            unread: "Unread",
+            filtered: "Showing",
+
+            loadingNotifications: "Loading notifications...",
+            loadingPleaseWait: "Please wait while Foundly loads your updates.",
+            noNotificationsYet: "No notifications yet",
+            noNotificationsText: "New updates from Foundly will appear here.",
+            newNotificationReceived: "🔔 New notification received!",
+            deleteConfirm: "Delete this notification?",
+            deleteFailed: "Failed to delete notification.",
+            readFailed: "Failed to mark notification as read."
+          },
+          ar: {
+            dashboard: "لوحة التحكم",
+            reportLostItem: "الإبلاغ عن عنصر مفقود",
+            reportFoundItem: "الإبلاغ عن عنصر تم العثور عليه",
+            notifications: "الإشعارات",
+            matchRecords: "سجلات التطابق",
+            myReports: "تقاريري",
+            logout: "تسجيل الخروج",
+
+            centerTag: "مركز الإشعارات",
+            notificationsDesc: "ابقَ على اطلاع بموافقات البلاغات والمطالبات وتنبيهات التطابق.",
+            allNotifications: "كل الإشعارات",
+            matchUpdate: "تحديث التطابق",
+            claimApproved: "تمت الموافقة على المطالبة",
+            claimRejected: "تم رفض المطالبة",
+            reportApproved: "تمت الموافقة على البلاغ",
+            reportRejected: "تم رفض البلاغ",
+            general: "عام",
+            lostItem: "عنصر مفقود",
+            foundItem: "عنصر معثور",
+            total: "الإجمالي",
+            unread: "غير المقروءة",
+            filtered: "المعروض",
+
+            loadingNotifications: "جارٍ تحميل الإشعارات...",
+            loadingPleaseWait: "يرجى الانتظار بينما يقوم Foundly بتحميل تحديثاتك.",
+            noNotificationsYet: "لا توجد إشعارات بعد",
+            noNotificationsText: "ستظهر هنا أي تحديثات جديدة من Foundly.",
+            newNotificationReceived: "🔔 تم استلام إشعار جديد!",
+            deleteConfirm: "هل تريد حذف هذا الإشعار؟",
+            deleteFailed: "فشل في حذف الإشعار.",
+            readFailed: "فشل في تحديد الإشعار كمقروء."
+          }
+        }
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        },
+
+        filteredNotifications() {
+          if (!this.typeFilter) return this.notifications;
+          return this.notifications.filter(note => note.type === this.typeFilter);
+        }
+      },
+
+      mounted() {
+        const currentUser = getCurrentUser();
+
+        this.applyLanguageDirection();
+
+        if (!currentUser) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        this.loadNotifications();
+
+        window.addEventListener("focus", this.loadNotifications);
+
+        this.notificationInterval = setInterval(() => {
+          this.checkForNewNotifications();
+        }, 3000);
+      },
+
+      beforeDestroy() {
+        window.removeEventListener("focus", this.loadNotifications);
+
+        if (this.notificationInterval) {
+          clearInterval(this.notificationInterval);
+        }
+      },
+
+      methods: {
+        applyLanguageDirection() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.lang = this.currentLang;
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+        },
+
+        translateTitle(title, type) {
+          if (this.currentLang === "en") return title;
+
+          if (type === "match_found") return this.tr.matchUpdate;
+          if (type === "claim_approved") return this.tr.claimApproved;
+          if (type === "claim_rejected") return this.tr.claimRejected;
+          if (type === "report_approved") return this.tr.reportApproved;
+          if (type === "report_rejected") return this.tr.reportRejected;
+          return title || this.tr.general;
+        },
+
+        getClaimItemType(message) {
+          const text = String(message || "").toLowerCase();
+
+          if (text.includes("(lost item)") || text.includes("lost item")) {
+            return "lost";
+          }
+
+          if (text.includes("(found item)") || text.includes("found item")) {
+            return "found";
+          }
+
+          return "";
+        },
+
+        translateMessage(message) {
+          if (this.currentLang === "en") return message;
+
+          let translated = String(message || "");
+
+          translated = translated.replace(/\(Lost Item\)/gi, "(" + this.tr.lostItem + ")");
+          translated = translated.replace(/\(Found Item\)/gi, "(" + this.tr.foundItem + ")");
+          translated = translated.replace(/Lost Item/gi, this.tr.lostItem);
+          translated = translated.replace(/Found Item/gi, this.tr.foundItem);
+          translated = translated.replace(/has been approved/gi, "تمت الموافقة عليه");
+          translated = translated.replace(/has been rejected/gi, "تم رفضه");
+          translated = translated.replace(/Your claim for/gi, "تمت معالجة مطالبتك الخاصة بـ");
+
+          return translated;
+        },
+
+        formatDate(date) {
+          if (!date) return "-";
+          return new Date(date).toLocaleString(this.currentLang === "ar" ? "ar-EG" : "en-US");
+        },
+
+        async parseJsonSafe(res) {
+          const text = await res.text();
+          try {
+            return JSON.parse(text);
+          } catch (error) {
+            throw new Error("Server returned invalid response.");
+          }
+        },
+
+        async loadNotifications() {
+          const currentUser = getCurrentUser();
+          if (!currentUser) return;
+
+          this.loading = true;
+
+          try {
+            const res = await fetch(`http://localhost:5000/api/notifications/${currentUser.email}`);
+            const data = await this.parseJsonSafe(res);
+
+            if (!res.ok) {
+              throw new Error(data.message || "Failed to load notifications.");
+            }
+
+            this.notifications = (Array.isArray(data) ? data : [])
+              .map(n => ({
+                ...n,
+                id: n._id || n.id
+              }))
+              .sort((a, b) => {
+                const aTime = new Date(a.createdAt || 0).getTime();
+                const bTime = new Date(b.createdAt || 0).getTime();
+                return bTime - aTime;
+              });
+
+            this.updateUnreadCount();
+            this.lastUnreadCount = this.unreadCount;
+          } catch (err) {
+            console.error("Load notifications error:", err);
+            this.notifications = [];
+            this.unreadCount = 0;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        updateUnreadCount() {
+          this.unreadCount = this.notifications.filter(n => !n.isRead).length;
+        },
+
+        async checkForNewNotifications() {
+          const currentUser = getCurrentUser();
+          if (!currentUser) return;
+
+          try {
+            const res = await fetch(`http://localhost:5000/api/notifications/${currentUser.email}`);
+            const data = await this.parseJsonSafe(res);
+
+            if (!res.ok) return;
+
+            const newNotifications = (Array.isArray(data) ? data : [])
+              .map(n => ({
+                ...n,
+                id: n._id || n.id
+              }))
+              .sort((a, b) => {
+                const aTime = new Date(a.createdAt || 0).getTime();
+                const bTime = new Date(b.createdAt || 0).getTime();
+                return bTime - aTime;
+              });
+
+            const newUnread = newNotifications.filter(n => !n.isRead).length;
+
+            if (this.lastUnreadCount !== 0 && newUnread > this.lastUnreadCount) {
+              alert(this.tr.newNotificationReceived);
+            }
+
+            this.notifications = newNotifications;
+            this.unreadCount = newUnread;
+            this.lastUnreadCount = newUnread;
+          } catch (err) {
+            console.error("Notification check error:", err);
+          }
+        },
+
+        async markAsRead(noteId) {
+          try {
+            const res = await fetch(`http://localhost:5000/api/notifications/${noteId}/read`, {
+              method: "PATCH"
+            });
+
+            if (!res.ok) {
+              throw new Error(this.tr.readFailed);
+            }
+
+            const index = this.notifications.findIndex(n => String(n.id) === String(noteId));
+            if (index !== -1) {
+              this.notifications[index].isRead = true;
+            }
+
+            this.updateUnreadCount();
+            this.lastUnreadCount = this.unreadCount;
+          } catch (err) {
+            console.error("Mark read error:", err);
+          }
+        },
+
+        async deleteNotification(id) {
+          if (!confirm(this.tr.deleteConfirm)) return;
+
+          try {
+            const res = await fetch(`http://localhost:5000/api/notifications/${id}`, {
+              method: "DELETE"
+            });
+
+            if (!res.ok) {
+              throw new Error(this.tr.deleteFailed);
+            }
+
+            this.notifications = this.notifications.filter(n => String(n.id) !== String(id));
+            this.updateUnreadCount();
+            this.lastUnreadCount = this.unreadCount;
+          } catch (err) {
+            console.error("Delete error:", err);
+          }
+        },
+
+        logout() {
+          logoutUser();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

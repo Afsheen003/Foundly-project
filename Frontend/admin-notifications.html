@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Admin Notifications</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly Admin</div>
+      <nav>
+        <a href="admin-dashboard.html">{{ tr.dashboard }}</a>
+        <a href="admin-lost-items.html">{{ tr.lostReports }}</a>
+        <a href="admin-found-items.html">{{ tr.foundReports }}</a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="claim-verification.html">{{ tr.claimVerification }}</a>
+        <a href="admin-notifications.html">{{ tr.sendNotification }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <div class="form-container">
+      <div class="form-header">
+        <div>
+          <h2>{{ tr.title }}</h2>
+          <p class="helper-text">{{ tr.desc }}</p>
+        </div>
+
+        <select v-model="currentLang" @change="applyLang" class="lang-dropdown">
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+
+      <input
+        type="text"
+        v-model="searchTerm"
+        :placeholder="tr.search"
+      >
+
+      <p v-if="filteredUsers.length > 0" class="helper-text">
+        {{ tr.matches }}: <strong>{{ filteredUsers.length }}</strong>
+      </p>
+
+      <p v-if="!loading && users.length === 0" class="error-msg">
+        {{ tr.noUsers }}
+      </p>
+
+      <form @submit.prevent="sendNotification">
+        <select v-model="selectedEmail" required>
+          <option value="">{{ tr.selectUser }}</option>
+
+          <option
+            v-for="user in filteredUsers"
+            :key="user.email"
+            :value="user.email"
+          >
+            {{ user.name || user.fullName || tr.user }} ({{ user.email }})
+          </option>
+        </select>
+
+        <input
+          type="text"
+          v-model="title"
+          :placeholder="tr.titleInput"
+          required
+        />
+
+        <textarea
+          v-model="message"
+          :placeholder="tr.messageInput"
+          required
+        ></textarea>
+
+        <button type="submit" class="btn" :disabled="sending">
+          {{ sending ? tr.sending : tr.send }}
+        </button>
+      </form>
+
+      <p v-if="statusMessage" :class="statusClass">{{ statusMessage }}</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        users: [],
+        searchTerm: "",
+        selectedEmail: "",
+        title: "",
+        message: "",
+        statusMessage: "",
+        statusClass: "success-msg",
+        loading: false,
+        sending: false,
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            lostReports: "Lost Reports",
+            foundReports: "Found Reports",
+            matchRecords: "Match Records",
+            claimVerification: "Claim Verification",
+            sendNotification: "Send Notification",
+            logout: "Logout",
+
+            title: "Send Notification",
+            desc: "Search a user and send a manual notification.",
+
+            search: "Search users by name or email",
+            matches: "Matching Users",
+            noUsers: "No registered users found.",
+
+            selectUser: "Select User",
+            user: "User",
+
+            titleInput: "Notification Title",
+            messageInput: "Write your notification message...",
+
+            send: "Send Notification",
+            sending: "Sending...",
+
+            success: "Notification sent successfully.",
+            error: "Failed to send notification.",
+            fillAll: "Fill all fields"
+          },
+
+          ar: {
+            dashboard: "لوحة التحكم",
+            lostReports: "بلاغات المفقودات",
+            foundReports: "بلاغات المعثورات",
+            matchRecords: "سجلات التطابق",
+            claimVerification: "التحقق من المطالبات",
+            sendNotification: "إرسال إشعار",
+            logout: "تسجيل الخروج",
+
+            title: "إرسال إشعار",
+            desc: "ابحث عن مستخدم وأرسل إشعارًا يدويًا.",
+
+            search: "ابحث بالاسم أو البريد الإلكتروني",
+            matches: "عدد النتائج",
+            noUsers: "لا يوجد مستخدمون.",
+
+            selectUser: "اختر مستخدم",
+            user: "مستخدم",
+
+            titleInput: "عنوان الإشعار",
+            messageInput: "اكتب الرسالة...",
+
+            send: "إرسال",
+            sending: "جارٍ الإرسال...",
+
+            success: "تم إرسال الإشعار بنجاح.",
+            error: "فشل في إرسال الإشعار.",
+            fillAll: "يرجى تعبئة جميع الحقول"
+          }
+        }
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        },
+
+        filteredUsers() {
+          const term = this.searchTerm.toLowerCase().trim();
+
+          const sorted = [...this.users].sort((a, b) => {
+            return (a.name || "").localeCompare(b.name || "");
+          });
+
+          if (!term) return sorted;
+
+          return sorted.filter(u =>
+            (u.name || "").toLowerCase().includes(term) ||
+            (u.email || "").toLowerCase().includes(term)
+          );
+        }
+      },
+
+      mounted() {
+        const isAdmin = localStorage.getItem("foundlyAdminLoggedIn");
+
+        this.applyLang();
+
+        if (isAdmin !== "true") {
+          window.location.href = "admin-login.html";
+          return;
+        }
+
+        this.users = getUsers().filter(u => u.email);
+      },
+
+      methods: {
+        applyLang() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+          document.documentElement.lang = this.currentLang;
+        },
+
+        async sendNotification() {
+          if (!this.selectedEmail || !this.title || !this.message) {
+            this.statusMessage = this.tr.fillAll;
+            this.statusClass = "error-msg";
+            return;
+          }
+
+          this.sending = true;
+
+          try {
+            await fetch("http://localhost:5000/api/notifications", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                userEmail: this.selectedEmail,
+                title: this.title,
+                message: this.message
+              })
+            });
+
+            this.statusMessage = this.tr.success;
+            this.statusClass = "success-msg";
+
+            this.selectedEmail = "";
+            this.title = "";
+            this.message = "";
+            this.searchTerm = "";
+          } catch {
+            this.statusMessage = this.tr.error;
+            this.statusClass = "error-msg";
+          }
+
+          this.sending = false;
+        },
+
+        logout() {
+          logoutAdmin();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

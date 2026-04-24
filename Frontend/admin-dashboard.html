@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Admin Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly Admin</div>
+      <nav>
+        <a href="admin-dashboard.html">{{ tr.dashboard }}</a>
+        <a href="admin-lost-items.html">{{ tr.lostReports }}</a>
+        <a href="admin-found-items.html">{{ tr.foundReports }}</a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="claim-verification.html">{{ tr.claimVerification }}</a>
+        <a href="admin-notifications.html">{{ tr.sendNotification }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <div class="premium-claims-shell">
+      <section class="admin-dashboard-hero reports-hero">
+        <div>
+          <span class="claims-tag">{{ tr.adminControlCenter }}</span>
+          <h1>{{ tr.heroTitle }}</h1>
+          <p>{{ tr.heroDesc }}</p>
+        </div>
+
+        <select v-model="currentLang" @change="applyLang" class="lang-dropdown admin-lang-dropdown">
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </section>
+
+      <section class="dashboard">
+        <div class="stat-card">
+          <h3>{{ tr.totalLostReports }}</h3>
+          <p>{{ stats.lost }}</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>{{ tr.totalFoundReports }}</h3>
+          <p>{{ stats.found }}</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>{{ tr.totalClaims }}</h3>
+          <p>{{ stats.claims }}</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>{{ tr.strongMatches }}</h3>
+          <p>{{ stats.strongMatches }}</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>{{ tr.pendingReports }}</h3>
+          <p>{{ stats.pendingReports }}</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>{{ tr.claimedItems }}</h3>
+          <p>{{ stats.claimedItems }}</p>
+        </div>
+      </section>
+
+      <section class="admin-analytics-grid">
+        <div class="admin-panel">
+          <h3>{{ tr.recordsOverview }}</h3>
+          <p class="admin-panel-subtitle">{{ tr.recordsOverviewDesc }}</p>
+
+          <div class="chart-stack">
+            <div class="chart-row-modern">
+              <span>{{ tr.lost }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern" :style="{ width: getChartWidth(stats.lost) }"></div>
+              </div>
+              <strong>{{ stats.lost }}</strong>
+            </div>
+
+            <div class="chart-row-modern">
+              <span>{{ tr.found }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern secondary" :style="{ width: getChartWidth(stats.found) }"></div>
+              </div>
+              <strong>{{ stats.found }}</strong>
+            </div>
+
+            <div class="chart-row-modern">
+              <span>{{ tr.claims }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern warning" :style="{ width: getChartWidth(stats.claims) }"></div>
+              </div>
+              <strong>{{ stats.claims }}</strong>
+            </div>
+
+            <div class="chart-row-modern">
+              <span>{{ tr.matches }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern success" :style="{ width: getChartWidth(stats.strongMatches) }"></div>
+              </div>
+              <strong>{{ stats.strongMatches }}</strong>
+            </div>
+          </div>
+
+          <div class="admin-summary-grid">
+            <div class="mini-summary-card">
+              <h4>{{ tr.pendingReports }}</h4>
+              <p>{{ stats.pendingReports }}</p>
+            </div>
+            <div class="mini-summary-card">
+              <h4>{{ tr.claimedItems }}</h4>
+              <p>{{ stats.claimedItems }}</p>
+            </div>
+            <div class="mini-summary-card">
+              <h4>{{ tr.totalActivity }}</h4>
+              <p>{{ stats.lost + stats.found + stats.claims }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-panel">
+          <h3>{{ tr.claimBreakdown }}</h3>
+          <p class="admin-panel-subtitle">{{ tr.claimBreakdownDesc }}</p>
+
+          <div class="chart-stack">
+            <div class="chart-row-modern">
+              <span>{{ tr.pending }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern warning" :style="{ width: getClaimWidth(claimStats.pending) }"></div>
+              </div>
+              <strong>{{ claimStats.pending }}</strong>
+            </div>
+
+            <div class="chart-row-modern">
+              <span>{{ tr.approved }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern success" :style="{ width: getClaimWidth(claimStats.approved) }"></div>
+              </div>
+              <strong>{{ claimStats.approved }}</strong>
+            </div>
+
+            <div class="chart-row-modern">
+              <span>{{ tr.rejected }}</span>
+              <div class="chart-track-modern">
+                <div class="chart-fill-modern danger" :style="{ width: getClaimWidth(claimStats.rejected) }"></div>
+              </div>
+              <strong>{{ claimStats.rejected }}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="quick-actions-panel">
+        <div class="quick-actions-header">
+          <h2>{{ tr.quickActions }}</h2>
+          <p>{{ tr.quickActionsDesc }}</p>
+        </div>
+
+        <div class="quick-actions-grid">
+          <div class="quick-action-card">
+            <div>
+              <div class="quick-action-icon">📄</div>
+              <h3>{{ tr.lostReports }}</h3>
+              <p>{{ tr.lostReportsDesc }}</p>
+            </div>
+            <a href="admin-lost-items.html" class="quick-action-link">{{ tr.openLostReports }}</a>
+          </div>
+
+          <div class="quick-action-card">
+            <div>
+              <div class="quick-action-icon">📦</div>
+              <h3>{{ tr.foundReports }}</h3>
+              <p>{{ tr.foundReportsDesc }}</p>
+            </div>
+            <a href="admin-found-items.html" class="quick-action-link">{{ tr.openFoundReports }}</a>
+          </div>
+
+          <div class="quick-action-card">
+            <div>
+              <div class="quick-action-icon">🎯</div>
+              <h3>{{ tr.matchRecords }}</h3>
+              <p>{{ tr.matchRecordsDesc }}</p>
+            </div>
+            <a href="match-records.html" class="quick-action-link">{{ tr.openMatchRecords }}</a>
+          </div>
+
+          <div class="quick-action-card">
+            <div>
+              <div class="quick-action-icon">✅</div>
+              <h3>{{ tr.claimVerification }}</h3>
+              <p>{{ tr.claimVerificationDesc }}</p>
+            </div>
+            <a href="claim-verification.html" class="quick-action-link">{{ tr.openClaimVerification }}</a>
+          </div>
+
+          <div class="quick-action-card">
+            <div>
+              <div class="quick-action-icon">🔔</div>
+              <h3>{{ tr.sendNotification }}</h3>
+              <p>{{ tr.sendNotificationDesc }}</p>
+            </div>
+            <a href="admin-notifications.html" class="quick-action-link">{{ tr.openNotifications }}</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            lostReports: "Lost Reports",
+            foundReports: "Found Reports",
+            matchRecords: "Match Records",
+            claimVerification: "Claim Verification",
+            sendNotification: "Send Notification",
+            logout: "Logout",
+
+            adminControlCenter: "Admin Control Center",
+            heroTitle: "Monitor reports, matches, and claim activity in one place",
+            heroDesc: "Track the overall health of your lost and found system, review live report activity, and quickly move into high-priority admin actions.",
+
+            totalLostReports: "Total Lost Reports",
+            totalFoundReports: "Total Found Reports",
+            totalClaims: "Total Claims",
+            strongMatches: "Strong Matches",
+            pendingReports: "Pending Reports",
+            claimedItems: "Claimed Items",
+
+            recordsOverview: "Records Overview",
+            recordsOverviewDesc: "A live overview of your main system records and current platform activity.",
+            claimBreakdown: "Claim Breakdown",
+            claimBreakdownDesc: "Quick visual view of pending, approved, and rejected claim decisions.",
+
+            lost: "Lost",
+            found: "Found",
+            claims: "Claims",
+            matches: "Matches",
+            totalActivity: "Total Activity",
+            pending: "Pending",
+            approved: "Approved",
+            rejected: "Rejected",
+
+            quickActions: "Quick Actions",
+            quickActionsDesc: "Jump directly into the most important admin workflows.",
+
+            lostReportsDesc: "Review and manage all user-submitted lost item reports.",
+            foundReportsDesc: "Review and verify all found item records submitted by users.",
+            matchRecordsDesc: "Inspect automatically generated matches between lost and found items.",
+            claimVerificationDesc: "Approve or reject ownership claims submitted by users.",
+            sendNotificationDesc: "Send a manual update or important message to any registered user.",
+
+            openLostReports: "Open Lost Reports",
+            openFoundReports: "Open Found Reports",
+            openMatchRecords: "Open Match Records",
+            openClaimVerification: "Open Claim Verification",
+            openNotifications: "Open Notifications"
+          },
+          ar: {
+            dashboard: "لوحة التحكم",
+            lostReports: "بلاغات المفقودات",
+            foundReports: "بلاغات المعثورات",
+            matchRecords: "سجلات التطابق",
+            claimVerification: "التحقق من المطالبات",
+            sendNotification: "إرسال إشعار",
+            logout: "تسجيل الخروج",
+
+            adminControlCenter: "مركز تحكم الإدارة",
+            heroTitle: "مراقبة البلاغات والتطابقات ونشاط المطالبات في مكان واحد",
+            heroDesc: "تابع الحالة العامة لنظام المفقودات والمعثورات، وراجع نشاط البلاغات المباشر، وانتقل بسرعة إلى أهم إجراءات الإدارة.",
+
+            totalLostReports: "إجمالي بلاغات المفقودات",
+            totalFoundReports: "إجمالي بلاغات المعثورات",
+            totalClaims: "إجمالي المطالبات",
+            strongMatches: "تطابقات قوية",
+            pendingReports: "بلاغات قيد الانتظار",
+            claimedItems: "العناصر المطالب بها",
+
+            recordsOverview: "نظرة عامة على السجلات",
+            recordsOverviewDesc: "نظرة مباشرة على السجلات الرئيسية للنظام ونشاط المنصة الحالي.",
+            claimBreakdown: "تفصيل المطالبات",
+            claimBreakdownDesc: "عرض سريع لحالات المطالبات المعلقة والمقبولة والمرفوضة.",
+
+            lost: "مفقود",
+            found: "معثور",
+            claims: "مطالبات",
+            matches: "تطابقات",
+            totalActivity: "إجمالي النشاط",
+            pending: "قيد الانتظار",
+            approved: "تمت الموافقة",
+            rejected: "مرفوض",
+
+            quickActions: "إجراءات سريعة",
+            quickActionsDesc: "انتقل مباشرة إلى أهم مهام الإدارة.",
+
+            lostReportsDesc: "راجع وأدر جميع بلاغات المفقودات المقدمة من المستخدمين.",
+            foundReportsDesc: "راجع وتحقق من جميع بلاغات المعثورات المقدمة من المستخدمين.",
+            matchRecordsDesc: "افحص التطابقات التي تم إنشاؤها تلقائياً بين العناصر المفقودة والمعثور عليها.",
+            claimVerificationDesc: "وافق أو ارفض مطالبات الملكية المقدمة من المستخدمين.",
+            sendNotificationDesc: "أرسل تحديثاً يدوياً أو رسالة مهمة إلى أي مستخدم مسجل.",
+
+            openLostReports: "فتح بلاغات المفقودات",
+            openFoundReports: "فتح بلاغات المعثورات",
+            openMatchRecords: "فتح سجلات التطابق",
+            openClaimVerification: "فتح التحقق من المطالبات",
+            openNotifications: "فتح الإشعارات"
+          }
+        },
+        stats: {
+          lost: 0,
+          found: 0,
+          claims: 0,
+          strongMatches: 0,
+          pendingReports: 0,
+          claimedItems: 0
+        },
+        claimStats: {
+          pending: 0,
+          approved: 0,
+          rejected: 0
+        }
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        }
+      },
+
+      mounted() {
+        const isAdminLoggedIn = localStorage.getItem("foundlyAdminLoggedIn");
+
+        this.applyLang();
+
+        if (isAdminLoggedIn !== "true") {
+          window.location.href = "admin-login.html";
+          return;
+        }
+
+        this.loadDashboard();
+        window.addEventListener("focus", this.loadDashboard);
+      },
+
+      beforeDestroy() {
+        window.removeEventListener("focus", this.loadDashboard);
+      },
+
+      methods: {
+        applyLang() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+          document.documentElement.lang = this.currentLang;
+        },
+
+        async parseJsonSafe(response) {
+          const text = await response.text();
+          try {
+            return JSON.parse(text);
+          } catch (error) {
+            console.error("Invalid JSON response:", text);
+            return [];
+          }
+        },
+
+        async loadDashboard() {
+          try {
+            const [lostRes, foundRes] = await Promise.all([
+              fetch("http://localhost:5000/api/lost-items"),
+              fetch("http://localhost:5000/api/found-items")
+            ]);
+
+            const lostItems = await this.parseJsonSafe(lostRes);
+            const foundItems = await this.parseJsonSafe(foundRes);
+
+            const claims = typeof getClaims === "function" ? getClaims() : [];
+
+            let matches = [];
+
+            (Array.isArray(lostItems) ? lostItems : []).forEach(lost => {
+              (Array.isArray(foundItems) ? foundItems : []).forEach(found => {
+                let score = 0;
+
+                const lName = String(lost.itemName || "").toLowerCase().trim();
+                const fName = String(found.itemName || "").toLowerCase().trim();
+                const lColor = String(lost.color || "").toLowerCase().trim();
+                const fColor = String(found.color || "").toLowerCase().trim();
+                const lPlace = String(lost.place || "").toLowerCase().trim();
+                const fPlace = String(found.place || "").toLowerCase().trim();
+                const lDesc = String(lost.description || "").toLowerCase().trim();
+                const fDesc = String(found.description || "").toLowerCase().trim();
+
+                if (lName && fName && lName === fName) score += 40;
+                if (lColor && fColor && lColor === fColor) score += 30;
+                if (lPlace && fPlace && lPlace === fPlace) score += 20;
+                if (lDesc && fDesc && (lDesc.includes(fDesc) || fDesc.includes(lDesc))) score += 10;
+
+                if (score > 0) matches.push({ score });
+              });
+            });
+
+            this.stats.lost = Array.isArray(lostItems) ? lostItems.length : 0;
+            this.stats.found = Array.isArray(foundItems) ? foundItems.length : 0;
+            this.stats.claims = claims.length;
+            this.stats.strongMatches = matches.filter(m => m.score >= 75).length;
+
+            this.stats.pendingReports =
+              (Array.isArray(lostItems) ? lostItems.filter(i => (i.reportStatus || "Pending") === "Pending").length : 0) +
+              (Array.isArray(foundItems) ? foundItems.filter(i => (i.reportStatus || "Pending") === "Pending").length : 0);
+
+            this.stats.claimedItems =
+              Array.isArray(foundItems)
+                ? foundItems.filter(i => i.claimed || i.claimedBy).length
+                : 0;
+
+            this.claimStats.pending = claims.filter(c => (c.status || "Pending") === "Pending").length;
+            this.claimStats.approved = claims.filter(c => c.status === "Approved").length;
+            this.claimStats.rejected = claims.filter(c => c.status === "Rejected").length;
+          } catch (err) {
+            console.error("Dashboard error:", err);
+          }
+        },
+
+        getChartWidth(value) {
+          const values = [this.stats.lost, this.stats.found, this.stats.claims, this.stats.strongMatches];
+          const max = Math.max(...values, 1);
+          return `${(value / max) * 100}%`;
+        },
+
+        getClaimWidth(value) {
+          const values = [this.claimStats.pending, this.claimStats.approved, this.claimStats.rejected];
+          const max = Math.max(...values, 1);
+          return `${(value / max) * 100}%`;
+        },
+
+        logout() {
+          logoutAdmin();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

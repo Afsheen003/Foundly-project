@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundly - Admin Login</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body class="auth-page">
+  <div id="app">
+    <div class="form-container small auth-form-box">
+
+      <div style="position:absolute; top:15px; right:20px;">
+        <div v-html="getLanguageSwitcher()"></div>
+      </div>
+
+      <a href="index.html" class="back-home-btn">← {{ t('backHome') }}</a>
+
+      <div class="logo-title">Foundly</div>
+      <h2>{{ t('adminLogin') }}</h2>
+      <p class="auth-subtitle">{{ t('adminLoginSubtitle') }}</p>
+
+      <form @submit.prevent="loginAdmin">
+        <input 
+          type="email" 
+          v-model="email" 
+          :placeholder="t('adminEmail')" 
+          required 
+        />
+
+        <input 
+          type="password" 
+          v-model="password" 
+          :placeholder="t('password')" 
+          required 
+        />
+
+        <button type="submit" class="btn auth-submit-btn">{{ t('login') }}</button>
+      </form>
+
+      <p v-if="message" :class="messageClass">{{ message }}</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        email: "",
+        password: "",
+        message: "",
+        messageClass: "success-msg"
+      },
+
+      methods: {
+        t(key) {
+          return t(key);
+        },
+        getLanguageSwitcher() {
+          return getLanguageOptionsHTML();
+        },
+
+        loginAdmin() {
+          this.message = "";
+
+          const adminEmail = "admin@foundly.com";
+          const adminPassword = "admin123";
+
+          const inputEmail = this.email.trim().toLowerCase();
+
+          if (inputEmail === adminEmail && this.password === adminPassword) {
+            localStorage.removeItem("foundlyCurrentUser");
+            localStorage.setItem("foundlyAdminLoggedIn", "true");
+
+            this.message = this.t('adminLoginSuccess');
+            this.messageClass = "success-msg";
+
+            setTimeout(() => {
+              window.location.href = "admin-dashboard.html";
+            }, 800);
+          } else {
+            this.message = this.t('invalidAdminCredentials');
+            this.messageClass = "error-msg";
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

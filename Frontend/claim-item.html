@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Claim Item</title>
+
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body>
+<div id="app">
+
+<header class="navbar">
+  <div class="logo">Foundly</div>
+  <nav>
+    <a href="user-dashboard.html">Dashboard</a>
+    <a href="match-records.html">Match Records</a>
+    <a href="notifications.html">Notifications</a>
+    <a href="#" @click.prevent="logout">Logout</a>
+  </nav>
+</header>
+
+<section class="form-container">
+
+  <h2>Claim Item</h2>
+
+  <!-- LOADING -->
+  <p v-if="loading">Loading item...</p>
+
+  <!-- ITEM DETAILS -->
+  <div v-if="!loading && item">
+
+    <h3>{{ item.itemName }}</h3>
+
+    <p><strong>Color:</strong> {{ item.color || "-" }}</p>
+    <p><strong>Place:</strong> {{ item.place || "-" }}</p>
+
+    <div v-if="item.image">
+      <img :src="item.image" class="image-preview">
+    </div>
+
+    <hr>
+
+    <!-- CLAIM FORM -->
+    <label>Description (Why is this yours?)</label>
+    <textarea v-model="description" placeholder="Enter details..."></textarea>
+
+    <label>Upload Proof (optional)</label>
+    <input type="file" @change="handleProofUpload">
+
+    <div v-if="proofPreview">
+      <img :src="proofPreview" class="image-preview">
+    </div>
+
+    <button class="btn" @click="submitClaim" :disabled="submitting">
+      {{ submitting ? "Submitting..." : "Submit Claim" }}
+    </button>
+
+    <p v-if="message" :class="messageClass">{{ message }}</p>
+
+  </div>
+
+</section>
+
+</div>
+
+<script src="script.js"></script>
+
+<script>
+new Vue({
+  el: "#app",
+
+  data: {
+    item: null,
+    description: "",
+    proof: "",
+    proofPreview: "",
+    message: "",
+    messageClass: "success-msg",
+    loading: false,
+    submitting: false,
+    sourceType: "found"
+  },
+
+  async mounted() {
+    const user = getCurrentUser();
+
+    if (!user) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const itemId = params.get("itemId");
+    const type = params.get("type") || "found";
+
+    if (!itemId) {
+      alert("Invalid item");
+      window.location.href = "match-records.html";
+      return;
+    }
+
+    this.sourceType = type;
+
+    await this.loadItem(itemId, type);
+  },
+
+  methods: {
+
+    async loadItem(itemId, type) {
+      this.loading = true;
+
+      try {
+        const url = type === "lost"
+          ? "http://localhost:5000/api/lost-items"
+          : "http://localhost:5000/api/found-items";
+
+        const res = await fetch(url);
+        const data = await res.json();
+
+        this.item = data.find(i =>
+          String(i._id || i.id) === String(itemId)
+        );
+
+        if (!this.item) {
+          alert("Invalid item");
+          window.location.href = "match-records.html";
+        }
+
+      } catch (err) {
+        alert("Error loading item");
+        window.location.href = "match-records.html";
+      }
+
+      this.loading = false;
+    },
+
+    handleProofUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+
+      reader.onload = e => {
+        this.proof = e.target.result;
+        this.proofPreview = e.target.result;
+      };
+
+      reader.readAsDataURL(file);
+    },
+
+    async submitClaim() {
+      const user = getCurrentUser();
+
+      if (!this.description.trim()) {
+        this.message = "Please enter description";
+        this.messageClass = "error-msg";
+        return;
+      }
+
+      this.submitting = true;
+
+      try {
+        const res = await fetch("http://localhost:5000/api/claims", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            itemId: this.item._id || this.item.id,
+            itemName: this.item.itemName,
+            userName: user.name,
+            userEmail: user.email,
+            description: this.description,
+            proof: this.proof,
+            sourceType: this.sourceType
+          })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.message || "Error");
+        }
+
+        this.message = "Claim submitted successfully";
+        this.messageClass = "success-msg";
+
+      } catch (err) {
+        this.message = err.message || "Error submitting claim";
+        this.messageClass = "error-msg";
+      }
+
+      this.submitting = false;
+    },
+
+    logout() {
+      logoutUser();
+    }
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundly - Find a Missing Item</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly</div>
+      <nav>
+        <a href="user-dashboard.html">Dashboard</a>
+        <a href="report-lost.html">File a Lost Item</a>
+        <a href="report-found.html">File a Found Item</a>
+        <a href="search.html">Find a Missing Item</a>
+        <a href="#" @click.prevent="logout">Logout</a>
+      </nav>
+    </header>
+
+    <div class="form-container">
+      <h2>Find a Missing Item</h2>
+      <p class="helper-text" style="margin-bottom: 20px;">
+        Search reported found items using product details.
+      </p>
+
+      <form @submit.prevent="searchItems">
+        <input type="text" v-model="searchForm.itemName" placeholder="Product Type / Item Name" />
+        <input type="text" v-model="searchForm.color" placeholder="Color" />
+        <input type="text" v-model="searchForm.place" placeholder="Place" />
+        <input type="date" v-model="searchForm.date" />
+
+        <label class="upload-label">Upload Item Image (Optional)</label>
+        <input type="file" @change="handleImageUpload" accept="image/*" />
+
+        <div v-if="imagePreview" class="image-preview-box">
+          <img :src="imagePreview" alt="Search image preview" class="image-preview" />
+        </div>
+
+        <button type="submit" class="btn">Find Matches</button>
+      </form>
+
+      <p v-if="searchMessage" :class="messageClass">{{ searchMessage }}</p>
+    </div>
+
+    <div class="form-container" v-if="results.length > 0">
+      <h2>Matching Results</h2>
+
+      <div class="item-grid">
+        <div class="card" v-for="item in results" :key="item.id">
+          <div v-if="item.image" class="image-preview-box">
+            <img :src="item.image" alt="Found item image" class="image-preview" />
+          </div>
+
+          <h3>{{ item.itemName }}</h3>
+          <p><strong>Color:</strong> {{ item.color }}</p>
+          <p><strong>Place:</strong> {{ item.place }}</p>
+          <p><strong>Date:</strong> {{ item.date }}</p>
+          <p><strong>Description:</strong> {{ item.description }}</p>
+          <p><strong>Submitted By:</strong> {{ item.userName }}</p>
+          <p><strong>Submitted At:</strong> {{ item.submittedAt }}</p>
+          <p><strong>Match Score:</strong> {{ item.matchScore }}%</p>
+
+          <p>
+            <strong>Status:</strong>
+            <span v-if="item.matchScore >= 75">High Match</span>
+            <span v-else-if="item.matchScore >= 50">Possible Match</span>
+            <span v-else>Low Match</span>
+          </p>
+
+          <a
+            :href="'claim-item.html?itemId=' + item.id"
+            class="btn"
+            style="margin-top: 12px;"
+          >
+            Claim This Item
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-container" v-if="hasSearched && results.length === 0">
+      <h2>No Matching Items Found</h2>
+      <p>You can file a lost item report so the system can track it later.</p>
+      <a href="report-lost.html" class="btn" style="margin-top: 15px;">File a Lost Item</a>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        searchForm: {
+          itemName: "",
+          color: "",
+          place: "",
+          date: "",
+          image: ""
+        },
+        imagePreview: "",
+        results: [],
+        hasSearched: false,
+        searchMessage: "",
+        messageClass: "success-msg"
+      },
+      mounted() {
+        const currentUser = getCurrentUser();
+        if (!currentUser) {
+          window.location.href = "login.html";
+        }
+      },
+      methods: {
+        handleImageUpload(event) {
+          const file = event.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = e => {
+            this.searchForm.image = e.target.result;
+            this.imagePreview = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        },
+
+        calculateMatchScore(foundItem) {
+          let score = 0;
+
+          if (
+            this.searchForm.itemName &&
+            foundItem.itemName.toLowerCase().includes(this.searchForm.itemName.toLowerCase())
+          ) {
+            score += 35;
+          }
+
+          if (
+            this.searchForm.color &&
+            foundItem.color.toLowerCase() === this.searchForm.color.toLowerCase()
+          ) {
+            score += 25;
+          }
+
+          if (
+            this.searchForm.place &&
+            foundItem.place.toLowerCase().includes(this.searchForm.place.toLowerCase())
+          ) {
+            score += 25;
+          }
+
+          if (
+            this.searchForm.date &&
+            foundItem.date === this.searchForm.date
+          ) {
+            score += 15;
+          }
+
+          return score;
+        },
+
+        searchItems() {
+          const foundItems = getFoundItems();
+
+          if (
+            !this.searchForm.itemName &&
+            !this.searchForm.color &&
+            !this.searchForm.place &&
+            !this.searchForm.date
+          ) {
+            this.searchMessage = "Please enter at least one search field.";
+            this.messageClass = "error-msg";
+            this.results = [];
+            this.hasSearched = false;
+            return;
+          }
+
+          const matchedResults = foundItems
+            .map(item => {
+              const matchScore = this.calculateMatchScore(item);
+              return { ...item, matchScore };
+            })
+            .filter(item => item.matchScore > 0)
+            .sort((a, b) => b.matchScore - a.matchScore);
+
+          this.results = matchedResults;
+          this.hasSearched = true;
+
+          if (matchedResults.length > 0) {
+            this.searchMessage = matchedResults.length + " matching item(s) found.";
+            this.messageClass = "success-msg";
+          } else {
+            this.searchMessage = "No matching items found.";
+            this.messageClass = "error-msg";
+          }
+        },
+
+        logout() {
+          logoutUser();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

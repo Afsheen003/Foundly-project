@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Admin Lost Reports</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly Admin</div>
+      <nav>
+        <a href="admin-dashboard.html">{{ tr.dashboard }}</a>
+        <a href="admin-lost-items.html">{{ tr.lostReports }}</a>
+        <a href="admin-found-items.html">{{ tr.foundReports }}</a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="claim-verification.html">{{ tr.claimVerification }}</a>
+        <a href="admin-notifications.html">{{ tr.sendNotification }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <div class="form-container">
+      <div class="form-header">
+        <div>
+          <h2>{{ tr.lostItemReports }}</h2>
+          <p class="helper-text">{{ tr.reviewLostReports }}</p>
+        </div>
+
+        <select v-model="currentLang" @change="applyLang" class="lang-dropdown">
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+
+      <input
+        type="text"
+        v-model="search"
+        :placeholder="tr.searchPlaceholder"
+      >
+
+      <p class="helper-text">
+        {{ tr.totalReports }}: <strong>{{ filteredLostItems.length }}</strong>
+      </p>
+
+      <p v-if="loading" class="helper-text">{{ tr.loadingLostReports }}</p>
+      <p v-if="message" :class="messageClass">{{ message }}</p>
+
+      <div v-if="!loading && filteredLostItems.length === 0" class="empty-state">
+        <h3>{{ tr.noLostReports }}</h3>
+      </div>
+
+      <div v-else class="records-grid">
+        <div class="card" v-for="item in filteredLostItems" :key="item._id || item.id">
+          <h3>{{ item.itemName || tr.unnamedItem }}</h3>
+          <p><strong>{{ tr.color }}:</strong> {{ item.color || "-" }}</p>
+          <p><strong>{{ tr.place }}:</strong> {{ item.place || "-" }}</p>
+          <p><strong>{{ tr.date }}:</strong> {{ item.dateLost || item.date || "-" }}</p>
+          <p><strong>{{ tr.reportedBy }}:</strong> {{ item.userEmail || item.email || "-" }}</p>
+          <p><strong>{{ tr.submittedAt }}:</strong> {{ item.submittedAt || item.createdAt || "-" }}</p>
+          <p>
+            <strong>{{ tr.status }}:</strong>
+            <span class="badge" :class="getStatusBadgeClass(getItemStatus(item))">
+              {{ translateStatus(getItemStatus(item)) }}
+            </span>
+          </p>
+
+          <div v-if="item.image" class="image-preview-box">
+            <img :src="item.image" alt="Lost item image" class="image-preview">
+          </div>
+
+          <div class="action-buttons">
+            <button
+              class="btn approve-btn"
+              @click="changeStatus(item, 'Accepted')"
+              :disabled="actionLoadingId === (item._id || item.id)"
+            >
+              {{ actionLoadingId === (item._id || item.id) ? tr.processing : tr.accept }}
+            </button>
+
+            <button
+              class="btn reject-btn"
+              @click="changeStatus(item, 'Rejected')"
+              :disabled="actionLoadingId === (item._id || item.id)"
+            >
+              {{ actionLoadingId === (item._id || item.id) ? tr.processing : tr.reject }}
+            </button>
+
+            <button
+              class="btn delete-btn"
+              @click="deleteItem(item)"
+              :disabled="actionLoadingId === (item._id || item.id)"
+            >
+              {{ actionLoadingId === (item._id || item.id) ? tr.processing : tr.delete }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            lostReports: "Lost Reports",
+            foundReports: "Found Reports",
+            matchRecords: "Match Records",
+            claimVerification: "Claim Verification",
+            sendNotification: "Send Notification",
+            logout: "Logout",
+
+            lostItemReports: "Lost Item Reports",
+            reviewLostReports: "Review all lost item reports submitted by users.",
+            searchPlaceholder: "Search by item name, color, place, or email",
+            totalReports: "Total Reports",
+            loadingLostReports: "Loading lost reports...",
+            noLostReports: "No lost item reports found.",
+            unnamedItem: "Unnamed Item",
+
+            color: "Color",
+            place: "Place",
+            date: "Date",
+            reportedBy: "Reported By",
+            submittedAt: "Submitted At",
+            status: "Status",
+
+            pending: "Pending",
+            accepted: "Accepted",
+            rejected: "Rejected",
+
+            accept: "Accept",
+            reject: "Reject",
+            delete: "Delete",
+            processing: "Processing...",
+
+            failedFetch: "Failed to fetch lost reports.",
+            failedLoad: "Failed to load lost reports.",
+            failedAccept: "Failed to accept report.",
+            failedReject: "Failed to reject report.",
+            failedUpdate: "Failed to update report status.",
+            failedDelete: "Failed to delete lost report.",
+
+            acceptedSuccess: "Lost report accepted successfully.",
+            rejectedSuccess: "Lost report rejected successfully.",
+            deletedSuccess: "Lost report deleted successfully.",
+
+            deleteConfirm: "Delete this lost report?"
+          },
+          ar: {
+            dashboard: "لوحة التحكم",
+            lostReports: "بلاغات المفقودات",
+            foundReports: "بلاغات المعثورات",
+            matchRecords: "سجلات التطابق",
+            claimVerification: "التحقق من المطالبات",
+            sendNotification: "إرسال إشعار",
+            logout: "تسجيل الخروج",
+
+            lostItemReports: "بلاغات العناصر المفقودة",
+            reviewLostReports: "راجع جميع بلاغات العناصر المفقودة المقدمة من المستخدمين.",
+            searchPlaceholder: "ابحث باسم العنصر أو اللون أو المكان أو البريد الإلكتروني",
+            totalReports: "إجمالي البلاغات",
+            loadingLostReports: "جارٍ تحميل بلاغات المفقودات...",
+            noLostReports: "لم يتم العثور على بلاغات مفقودات.",
+            unnamedItem: "عنصر بدون اسم",
+
+            color: "اللون",
+            place: "المكان",
+            date: "التاريخ",
+            reportedBy: "أُبلغ بواسطة",
+            submittedAt: "تاريخ الإرسال",
+            status: "الحالة",
+
+            pending: "قيد الانتظار",
+            accepted: "تم القبول",
+            rejected: "مرفوض",
+
+            accept: "قبول",
+            reject: "رفض",
+            delete: "حذف",
+            processing: "جارٍ المعالجة...",
+
+            failedFetch: "فشل في جلب بلاغات المفقودات.",
+            failedLoad: "فشل في تحميل بلاغات المفقودات.",
+            failedAccept: "فشل في قبول البلاغ.",
+            failedReject: "فشل في رفض البلاغ.",
+            failedUpdate: "فشل في تحديث حالة البلاغ.",
+            failedDelete: "فشل في حذف بلاغ المفقودات.",
+
+            acceptedSuccess: "تم قبول بلاغ المفقودات بنجاح.",
+            rejectedSuccess: "تم رفض بلاغ المفقودات بنجاح.",
+            deletedSuccess: "تم حذف بلاغ المفقودات بنجاح.",
+
+            deleteConfirm: "هل تريد حذف هذا البلاغ؟"
+          }
+        },
+        lostItems: [],
+        search: "",
+        message: "",
+        messageClass: "success-msg",
+        loading: false,
+        actionLoadingId: null
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        },
+
+        filteredLostItems() {
+          const term = this.search.toLowerCase().trim();
+          if (!term) return this.lostItems;
+
+          return this.lostItems.filter(item =>
+            String(item.itemName || "").toLowerCase().includes(term) ||
+            String(item.color || "").toLowerCase().includes(term) ||
+            String(item.place || "").toLowerCase().includes(term) ||
+            String(item.userEmail || item.email || "").toLowerCase().includes(term)
+          );
+        }
+      },
+
+      mounted() {
+        const isAdminLoggedIn = localStorage.getItem("foundlyAdminLoggedIn") === "true";
+
+        this.applyLang();
+
+        if (!isAdminLoggedIn) {
+          window.location.href = "admin-login.html";
+          return;
+        }
+
+        this.fetchLostItems();
+      },
+
+      methods: {
+        applyLang() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+          document.documentElement.lang = this.currentLang;
+        },
+
+        translateStatus(status) {
+          if (status === "Accepted") return this.tr.accepted;
+          if (status === "Rejected") return this.tr.rejected;
+          return this.tr.pending;
+        },
+
+        async parseJsonSafe(response) {
+          const text = await response.text();
+          try {
+            return JSON.parse(text);
+          } catch (error) {
+            throw new Error("Server returned invalid response.");
+          }
+        },
+
+        async fetchLostItems() {
+          this.loading = true;
+          this.message = "";
+
+          try {
+            const response = await fetch("http://localhost:5000/api/lost-items");
+            const data = await this.parseJsonSafe(response);
+
+            if (!response.ok) {
+              throw new Error(data.message || this.tr.failedFetch);
+            }
+
+            this.lostItems = Array.isArray(data) ? data : [];
+          } catch (error) {
+            console.error("Error fetching lost items:", error);
+            this.message = error.message || this.tr.failedLoad;
+            this.messageClass = "error-msg";
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        getItemStatus(item) {
+          return item.reportStatus || "Pending";
+        },
+
+        getStatusBadgeClass(status) {
+          if (status === "Accepted") return "badge-approved";
+          if (status === "Rejected") return "badge-rejected";
+          return "badge-pending";
+        },
+
+        async changeStatus(item, status) {
+          const itemId = item._id || item.id;
+          this.actionLoadingId = itemId;
+          this.message = "";
+
+          try {
+            const response = await fetch(`http://localhost:5000/api/lost-items/${itemId}/status`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ reportStatus: status })
+            });
+
+            const data = await this.parseJsonSafe(response);
+
+            if (!response.ok) {
+              throw new Error(
+                data.message ||
+                (status === "Accepted" ? this.tr.failedAccept : this.tr.failedReject)
+              );
+            }
+
+            this.message = data.message || (status === "Accepted" ? this.tr.acceptedSuccess : this.tr.rejectedSuccess);
+            this.messageClass = "success-msg";
+
+            await this.fetchLostItems();
+          } catch (error) {
+            console.error("Status update error:", error);
+            this.message = error.message || this.tr.failedUpdate;
+            this.messageClass = "error-msg";
+          } finally {
+            this.actionLoadingId = null;
+          }
+        },
+
+        async deleteItem(item) {
+          const itemId = item._id || item.id;
+          if (!confirm(this.tr.deleteConfirm)) return;
+
+          this.actionLoadingId = itemId;
+          this.message = "";
+
+          try {
+            const response = await fetch(`http://localhost:5000/api/lost-items/${itemId}`, {
+              method: "DELETE"
+            });
+
+            const data = await this.parseJsonSafe(response);
+
+            if (!response.ok) {
+              throw new Error(data.message || this.tr.failedDelete);
+            }
+
+            this.message = data.message || this.tr.deletedSuccess;
+            this.messageClass = "success-msg";
+
+            await this.fetchLostItems();
+          } catch (error) {
+            console.error("Delete error:", error);
+            this.message = error.message || this.tr.failedDelete;
+            this.messageClass = "error-msg";
+          } finally {
+            this.actionLoadingId = null;
+          }
+        },
+
+        logout() {
+          logoutAdmin();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

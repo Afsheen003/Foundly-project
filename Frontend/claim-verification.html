@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Claim Verification</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly Admin</div>
+      <nav>
+        <a href="admin-dashboard.html">{{ tr.dashboard }}</a>
+        <a href="admin-lost-items.html">{{ tr.lostReports }}</a>
+        <a href="admin-found-items.html">{{ tr.foundReports }}</a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="claim-verification.html">{{ tr.claimVerification }}</a>
+        <a href="admin-notifications.html">{{ tr.sendNotification }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <section class="claims-shell premium-claims-shell">
+      <div class="claims-hero">
+        <div>
+          <p class="claims-tag">{{ tr.claimCenter }}</p>
+          <h1>{{ tr.claimVerification }}</h1>
+          <p>{{ tr.description }}</p>
+        </div>
+
+        <select v-model="currentLang" @change="applyLang" class="claims-lang-select lang-dropdown">
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+
+      <div class="claims-stats">
+        <div class="summary-card">
+          <h3>{{ tr.totalClaims }}</h3>
+          <p>{{ claims.length }}</p>
+        </div>
+        <div class="summary-card">
+          <h3>{{ tr.pending }}</h3>
+          <p>{{ pendingCount }}</p>
+        </div>
+        <div class="summary-card">
+          <h3>{{ tr.approved }}</h3>
+          <p>{{ approvedCount }}</p>
+        </div>
+        <div class="summary-card">
+          <h3>{{ tr.rejected }}</h3>
+          <p>{{ rejectedCount }}</p>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <input
+          type="text"
+          v-model="searchTerm"
+          :placeholder="tr.searchPlaceholder"
+        />
+
+        <select v-model="statusFilter">
+          <option value="">{{ tr.allStatuses }}</option>
+          <option value="Pending">{{ tr.pending }}</option>
+          <option value="Approved">{{ tr.approved }}</option>
+          <option value="Rejected">{{ tr.rejected }}</option>
+        </select>
+
+        <select v-model="typeFilter">
+          <option value="">{{ tr.allTypes }}</option>
+          <option value="lost">{{ tr.lost }}</option>
+          <option value="found">{{ tr.found }}</option>
+        </select>
+      </div>
+
+      <p v-if="message" :class="messageClass">{{ message }}</p>
+
+      <div v-if="loading && claims.length === 0">
+        <p>{{ tr.loading }}</p>
+      </div>
+
+      <div v-else-if="filteredClaims.length === 0" class="claims-empty-state">
+        <div class="claims-empty-icon">📋</div>
+        <h3>{{ tr.noClaims }}</h3>
+        <p>{{ tr.noClaimsText }}</p>
+      </div>
+
+      <div v-else class="claims-grid">
+        <div class="claim-card premium-claim-card" v-for="claim in filteredClaims" :key="claim.id">
+          <div class="claim-card-header">
+            <div>
+              <h3>{{ claim.itemName }}</h3>
+              <p class="claim-card-subtext">{{ tr.claimant }}: {{ claim.userName }}</p>
+            </div>
+
+            <div class="claim-badge-stack">
+              <span class="badge" :class="claim.sourceType === 'lost' ? 'badge-low' : 'badge-high'">
+                {{ claim.sourceType === 'lost' ? tr.lost : tr.found }}
+              </span>
+
+              <span v-if="claim.status === 'Pending'" class="badge badge-pending">{{ tr.pending }}</span>
+              <span v-else-if="claim.status === 'Approved'" class="badge badge-approved">{{ tr.approved }}</span>
+              <span v-else class="badge badge-rejected">{{ tr.rejected }}</span>
+            </div>
+          </div>
+
+          <div class="claim-details-grid">
+            <div class="claim-detail-box claim-detail-wide">
+              <span class="claim-detail-label">{{ tr.email }}</span>
+              <p>{{ claim.userEmail }}</p>
+            </div>
+
+            <div class="claim-detail-box claim-detail-wide">
+              <span class="claim-detail-label">{{ tr.submittedAt }}</span>
+              <p>{{ formatDate(claim.createdAt || claim.submittedAt) }}</p>
+            </div>
+
+            <div class="claim-detail-box claim-detail-wide">
+              <span class="claim-detail-label">{{ tr.itemDescription }}</span>
+              <p>{{ claim.description }}</p>
+            </div>
+          </div>
+
+          <div v-if="claim.proof" class="proof-box premium-proof-box">
+            <p><strong>{{ tr.proofImage }}</strong></p>
+            <img :src="claim.proof" class="claim-proof-image"/>
+          </div>
+
+          <div v-if="claim.reviewedAt || claim.reviewNote" class="review-box premium-review-box">
+            <p v-if="claim.reviewedAt"><strong>{{ tr.reviewedAt }}:</strong> {{ formatDate(claim.reviewedAt) }}</p>
+            <p v-if="claim.reviewNote"><strong>{{ tr.adminNote }}:</strong> {{ claim.reviewNote }}</p>
+          </div>
+
+          <div class="action-buttons" v-if="claim.status === 'Pending'">
+            <button
+              class="btn approve-btn"
+              @click="confirmAndUpdateClaimStatus(claim, 'Approved')"
+              :disabled="loadingClaimId === claim.id"
+            >
+              {{ loadingClaimId === claim.id ? tr.processing : tr.approve }}
+            </button>
+
+            <button
+              class="btn reject-btn"
+              @click="confirmAndUpdateClaimStatus(claim, 'Rejected')"
+              :disabled="loadingClaimId === claim.id"
+            >
+              {{ loadingClaimId === claim.id ? tr.processing : tr.reject }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        claims: [],
+        message: "",
+        messageClass: "success-msg",
+        loadingClaimId: null,
+        loading: false,
+        searchTerm: "",
+        statusFilter: "",
+        typeFilter: "",
+        refreshInterval: null,
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            lostReports: "Lost Reports",
+            foundReports: "Found Reports",
+            matchRecords: "Match Records",
+            claimVerification: "Claim Verification",
+            sendNotification: "Send Notification",
+            logout: "Logout",
+
+            claimCenter: "Claim Review Center",
+            description: "Review user claims and approve or reject them clearly and efficiently.",
+            loading: "Loading claims...",
+            noClaims: "No claims found.",
+            noClaimsText: "New claim requests will appear here.",
+
+            totalClaims: "Total Claims",
+            searchPlaceholder: "Search by item, claimant, or email...",
+            allStatuses: "All Statuses",
+            allTypes: "All Types",
+
+            lost: "Lost Item",
+            found: "Found Item",
+
+            claimant: "Claimant",
+            email: "Email",
+            itemDescription: "Description",
+            submittedAt: "Submitted At",
+            reviewedAt: "Reviewed At",
+            adminNote: "Admin Note",
+            status: "Status",
+            proofImage: "Proof Image",
+
+            pending: "Pending",
+            approved: "Approved",
+            rejected: "Rejected",
+
+            approve: "Approve",
+            reject: "Reject",
+            processing: "Processing...",
+
+            confirmApprove: "Are you sure you want to approve this claim?",
+            confirmReject: "Are you sure you want to reject this claim?",
+            enterReviewNote: "Enter review note (optional):",
+
+            successApproved: "Claim approved successfully.",
+            successRejected: "Claim rejected successfully.",
+            error: "Error updating claim."
+          },
+
+          ar: {
+            dashboard: "لوحة التحكم",
+            lostReports: "بلاغات المفقودات",
+            foundReports: "بلاغات المعثورات",
+            matchRecords: "سجلات التطابق",
+            claimVerification: "التحقق من المطالبات",
+            sendNotification: "إرسال إشعار",
+            logout: "تسجيل الخروج",
+
+            claimCenter: "مركز مراجعة المطالبات",
+            description: "راجع مطالبات المستخدمين وقم بالموافقة أو الرفض بشكل واضح وفعّال.",
+            loading: "جارٍ تحميل المطالبات...",
+            noClaims: "لا توجد مطالبات مطابقة.",
+            noClaimsText: "ستظهر هنا طلبات المطالبات الجديدة.",
+
+            totalClaims: "إجمالي المطالبات",
+            searchPlaceholder: "ابحث باسم العنصر أو المطالب أو البريد الإلكتروني...",
+            allStatuses: "كل الحالات",
+            allTypes: "كل الأنواع",
+
+            lost: "عنصر مفقود",
+            found: "عنصر معثور",
+
+            claimant: "المطالب",
+            email: "البريد الإلكتروني",
+            itemDescription: "الوصف",
+            submittedAt: "تاريخ الإرسال",
+            reviewedAt: "تاريخ المراجعة",
+            adminNote: "ملاحظة المشرف",
+            status: "الحالة",
+            proofImage: "صورة الإثبات",
+
+            pending: "قيد الانتظار",
+            approved: "تمت الموافقة",
+            rejected: "مرفوض",
+
+            approve: "قبول",
+            reject: "رفض",
+            processing: "جارٍ المعالجة...",
+
+            confirmApprove: "هل أنت متأكد أنك تريد الموافقة على هذه المطالبة؟",
+            confirmReject: "هل أنت متأكد أنك تريد رفض هذه المطالبة؟",
+            enterReviewNote: "أدخل ملاحظة المراجعة (اختياري):",
+
+            successApproved: "تمت الموافقة على المطالبة.",
+            successRejected: "تم رفض المطالبة.",
+            error: "حدث خطأ أثناء التحديث."
+          }
+        }
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        },
+
+        pendingCount() {
+          return this.claims.filter(c => c.status === "Pending").length;
+        },
+
+        approvedCount() {
+          return this.claims.filter(c => c.status === "Approved").length;
+        },
+
+        rejectedCount() {
+          return this.claims.filter(c => c.status === "Rejected").length;
+        },
+
+        filteredClaims() {
+          const term = this.searchTerm.toLowerCase().trim();
+
+          return this.claims.filter(claim => {
+            const matchesSearch =
+              !term ||
+              String(claim.itemName || "").toLowerCase().includes(term) ||
+              String(claim.userName || "").toLowerCase().includes(term) ||
+              String(claim.userEmail || "").toLowerCase().includes(term);
+
+            const matchesStatus =
+              !this.statusFilter || claim.status === this.statusFilter;
+
+            const matchesType =
+              !this.typeFilter || (claim.sourceType || "found") === this.typeFilter;
+
+            return matchesSearch && matchesStatus && matchesType;
+          });
+        }
+      },
+
+      mounted() {
+        const isAdminLoggedIn = localStorage.getItem("foundlyAdminLoggedIn");
+
+        this.applyLang();
+
+        if (isAdminLoggedIn !== "true") {
+          window.location.href = "admin-login.html";
+          return;
+        }
+
+        this.loadClaims();
+
+        window.addEventListener("focus", this.loadClaims);
+
+        this.refreshInterval = setInterval(() => {
+          this.loadClaims(false);
+        }, 4000);
+      },
+
+      beforeDestroy() {
+        window.removeEventListener("focus", this.loadClaims);
+
+        if (this.refreshInterval) {
+          clearInterval(this.refreshInterval);
+        }
+      },
+
+      methods: {
+        applyLang() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.lang = this.currentLang;
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+        },
+
+        async parseJsonSafe(response) {
+          const text = await response.text();
+          try {
+            return JSON.parse(text);
+          } catch {
+            throw new Error("Invalid server response.");
+          }
+        },
+
+        formatDate(date) {
+          if (!date) return "-";
+          return new Date(date).toLocaleString(this.currentLang === "ar" ? "ar-EG" : "en-US");
+        },
+
+        async loadClaims(showLoader = true) {
+          if (showLoader) this.loading = true;
+
+          try {
+            const res = await fetch("http://localhost:5000/api/claims");
+            const data = await this.parseJsonSafe(res);
+
+            this.claims = (Array.isArray(data) ? data : [])
+              .map(c => ({
+                ...c,
+                id: c._id || c.id,
+                status: c.status || "Pending",
+                sourceType: c.sourceType || "found",
+                reviewNote: c.reviewNote || ""
+              }))
+              .sort((a, b) => new Date(b.createdAt || b.submittedAt) - new Date(a.createdAt || a.submittedAt));
+
+          } catch (err) {
+            console.error(err);
+            this.message = this.tr.error;
+            this.messageClass = "error-msg";
+          } finally {
+            if (showLoader) this.loading = false;
+          }
+        },
+
+        confirmAndUpdateClaimStatus(claim, newStatus) {
+          const confirmed = confirm(
+            newStatus === "Approved" ? this.tr.confirmApprove : this.tr.confirmReject
+          );
+
+          if (!confirmed) return;
+
+          const note = prompt(this.tr.enterReviewNote);
+          this.updateClaimStatus(claim, newStatus, note);
+        },
+
+        async updateClaimStatus(claim, newStatus, reviewNote = "") {
+          this.loadingClaimId = claim.id;
+
+          try {
+            const res = await fetch(`http://localhost:5000/api/claims/${claim.id}/status`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                status: newStatus,
+                reviewNote: reviewNote
+              })
+            });
+
+            if (!res.ok) throw new Error();
+
+            claim.status = newStatus;
+            claim.reviewedAt = new Date().toISOString();
+            claim.reviewNote = reviewNote || "";
+
+            this.message = newStatus === "Approved"
+              ? this.tr.successApproved
+              : this.tr.successRejected;
+
+            this.messageClass = "success-msg";
+
+            this.loadClaims(false);
+          } catch {
+            this.message = this.tr.error;
+            this.messageClass = "error-msg";
+          } finally {
+            this.loadingClaimId = null;
+          }
+        },
+
+        logout() {
+          logoutAdmin();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

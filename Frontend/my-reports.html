@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - My Reports</title>
+
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body>
+<div id="app">
+
+<header class="navbar">
+  <div class="logo">Foundly</div>
+  <nav>
+    <a href="user-dashboard.html">{{ tr.dashboard }}</a>
+    <a href="my-reports.html">{{ tr.myReports }}</a>
+    <a href="report-lost.html">{{ tr.reportLostItem }}</a>
+    <a href="report-found.html">{{ tr.reportFoundItem }}</a>
+    <a href="notifications.html">
+      {{ tr.notifications }}
+      <span v-if="unreadCount > 0" class="badge-notify">{{ unreadCount }}</span>
+    </a>
+    <a href="match-records.html">{{ tr.matchRecords }}</a>
+    <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+  </nav>
+</header>
+
+<section class="reports-shell premium-reports-shell">
+
+  <div class="reports-hero">
+    <div>
+      <p class="reports-tag">{{ tr.myReports }}</p>
+      <h1>{{ tr.myReports }}</h1>
+      <p>{{ tr.myReportsDesc }}</p>
+    </div>
+
+    <select v-model="currentLang" @change="applyLanguageDirection" class="lang-dropdown">
+      <option value="en">English</option>
+      <option value="ar">العربية</option>
+    </select>
+  </div>
+
+  <div class="reports-stats-row">
+    <div class="stat-card">
+      <h3>{{ tr.allReports }}</h3>
+      <p>{{ reports.length }}</p>
+    </div>
+
+    <div class="stat-card">
+      <h3>{{ tr.lostReports }}</h3>
+      <p>{{ reports.filter(r => r.reportType === 'lost').length }}</p>
+    </div>
+
+    <div class="stat-card">
+      <h3>{{ tr.foundReports }}</h3>
+      <p>{{ reports.filter(r => r.reportType === 'found').length }}</p>
+    </div>
+  </div>
+
+  <div class="filter-row">
+    <select v-model="reportType">
+      <option value="">{{ tr.allReports }}</option>
+      <option value="lost">{{ tr.lostReports }}</option>
+      <option value="found">{{ tr.foundReports }}</option>
+    </select>
+
+    <select v-model="statusFilter">
+      <option value="">{{ tr.allStatuses }}</option>
+      <option value="Pending">{{ tr.pending }}</option>
+      <option value="Accepted">{{ tr.accepted }}</option>
+      <option value="Rejected">{{ tr.rejected }}</option>
+    </select>
+  </div>
+
+  <div class="reports-panel premium-reports-panel">
+    <p v-if="loading" class="helper-text">{{ tr.loadingReports }}</p>
+    <p v-if="message" class="error-msg">{{ message }}</p>
+
+    <div v-if="!loading && filteredReports.length === 0" class="empty-state">
+      <h3>{{ tr.noReports }}</h3>
+      <p>{{ tr.noReportsText }}</p>
+    </div>
+
+    <div v-else-if="!loading" class="records-grid">
+      <div class="card" v-for="report in filteredReports" :key="report.id">
+        <div class="report-card-header">
+          <div>
+            <h3>{{ report.itemName || tr.unnamedItem }}</h3>
+            <span class="badge" :class="report.reportType === 'lost' ? 'badge-low' : 'badge-high'">
+              {{ translateType(report.reportType) }}
+            </span>
+          </div>
+
+          <div class="report-actions">
+            <span class="badge" :class="getStatusBadgeClass(report.reportStatus || 'Pending')">
+              {{ translateStatus(report.reportStatus || 'Pending') }}
+            </span>
+
+            <button class="premium-delete-btn" @click="deleteReport(report)" title="Delete">
+              🗑️
+            </button>
+          </div>
+        </div>
+
+        <div class="report-card-body">
+          <div class="report-details-grid">
+            <div class="report-detail-item">
+              <span class="report-detail-label">{{ tr.color }}</span>
+              <p>{{ report.color || tr.notSpecified }}</p>
+            </div>
+
+            <div class="report-detail-item">
+              <span class="report-detail-label">{{ tr.place }}</span>
+              <p>{{ report.place || tr.notSpecified }}</p>
+            </div>
+
+            <div class="report-detail-item">
+              <span class="report-detail-label">{{ tr.date }}</span>
+              <p>{{ report.dateLost || report.dateFound || report.date || tr.notSpecified }}</p>
+            </div>
+
+            <div v-if="report.reportType === 'found'" class="report-detail-item">
+              <span class="report-detail-label">{{ tr.contactMethod }}</span>
+              <p>
+                {{ report.contactMethod === 'admin'
+                  ? tr.adminReception
+                  : (report.phone || tr.notSpecified) }}
+              </p>
+            </div>
+          </div>
+
+          <div v-if="report.image" class="report-thumb-wrap">
+            <img :src="report.image" class="report-thumb" alt="Report image">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+</div>
+
+<script src="script.js"></script>
+<script>
+new Vue({
+  el: "#app",
+
+  data: {
+    reports: [],
+    reportType: "",
+    statusFilter: "",
+    unreadCount: 0,
+    loading: false,
+    message: "",
+    currentLang: localStorage.getItem("foundlyLanguage") || "en",
+
+    translations: {
+      en: {
+        dashboard: "Dashboard",
+        myReports: "My Reports",
+        reportLostItem: "Report Lost Item",
+        reportFoundItem: "Report Found Item",
+        notifications: "Notifications",
+        matchRecords: "Match Records",
+        logout: "Logout",
+
+        myReportsDesc: "View and track all your reports in one place.",
+        allReports: "All Reports",
+        lostReports: "Lost Reports",
+        foundReports: "Found Reports",
+
+        allStatuses: "All Statuses",
+        pending: "Pending",
+        accepted: "Accepted",
+        rejected: "Rejected",
+
+        loadingReports: "Loading your reports...",
+        noReports: "No reports found",
+        noReportsText: "Your submitted reports will appear here.",
+
+        color: "Color",
+        place: "Place",
+        date: "Date",
+        notSpecified: "Not specified",
+        unnamedItem: "Unnamed Item",
+
+        contactMethod: "Contact Method",
+        adminReception: "Admin Reception",
+
+        deleteConfirm: "Delete this report?",
+        deleteFailed: "Failed to delete report.",
+        loadFailed: "Failed to load reports."
+      },
+
+      ar: {
+        dashboard: "لوحة التحكم",
+        myReports: "تقاريري",
+        reportLostItem: "الإبلاغ عن مفقود",
+        reportFoundItem: "الإبلاغ عن معثور",
+        notifications: "الإشعارات",
+        matchRecords: "سجلات التطابق",
+        logout: "تسجيل الخروج",
+
+        myReportsDesc: "عرض جميع البلاغات الخاصة بك.",
+        allReports: "كل البلاغات",
+        lostReports: "بلاغات المفقودات",
+        foundReports: "بلاغات المعثورات",
+
+        allStatuses: "كل الحالات",
+        pending: "قيد الانتظار",
+        accepted: "تم القبول",
+        rejected: "مرفوض",
+
+        loadingReports: "جارٍ تحميل بلاغاتك...",
+        noReports: "لا توجد بلاغات",
+        noReportsText: "ستظهر البلاغات التي قمت بإرسالها هنا.",
+
+        color: "اللون",
+        place: "المكان",
+        date: "التاريخ",
+        notSpecified: "غير محدد",
+        unnamedItem: "عنصر بدون اسم",
+
+        contactMethod: "طريقة التسليم",
+        adminReception: "مكتب الإدارة",
+
+        deleteConfirm: "هل تريد حذف البلاغ؟",
+        deleteFailed: "فشل في حذف البلاغ.",
+        loadFailed: "فشل في تحميل البلاغات."
+      }
+    }
+  },
+
+  computed: {
+    tr() {
+      return this.translations[this.currentLang];
+    },
+
+    filteredReports() {
+      return this.reports.filter(report => {
+        const typeMatch = !this.reportType || report.reportType === this.reportType;
+        const statusMatch = !this.statusFilter || (report.reportStatus || "Pending") === this.statusFilter;
+        return typeMatch && statusMatch;
+      });
+    }
+  },
+
+  async mounted() {
+    const user = getCurrentUser();
+    this.applyLanguageDirection();
+
+    if (!user) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    await this.loadReports();
+    await this.updateUnread();
+  },
+
+  methods: {
+    applyLanguageDirection() {
+      localStorage.setItem("foundlyLanguage", this.currentLang);
+      document.documentElement.lang = this.currentLang;
+      document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+    },
+
+    translateStatus(status) {
+      if (status === "Accepted") return this.tr.accepted;
+      if (status === "Rejected") return this.tr.rejected;
+      return this.tr.pending;
+    },
+
+    translateType(type) {
+      return type === "lost" ? this.tr.lostReports : this.tr.foundReports;
+    },
+
+    getStatusBadgeClass(status) {
+      if (status === "Accepted") return "badge-approved";
+      if (status === "Rejected") return "badge-rejected";
+      return "badge-pending";
+    },
+
+    async parseJsonSafe(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return [];
+      }
+    },
+
+    async loadReports() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      this.loading = true;
+      this.message = "";
+
+      try {
+        const [lostRes, foundRes] = await Promise.all([
+          fetch("http://localhost:5000/api/lost-items"),
+          fetch("http://localhost:5000/api/found-items")
+        ]);
+
+        const lost = await this.parseJsonSafe(lostRes);
+        const found = await this.parseJsonSafe(foundRes);
+
+        const userEmail = String(user.email || "").toLowerCase();
+
+        const lostReports = (Array.isArray(lost) ? lost : [])
+          .filter(i => String(i.userEmail || i.email || "").toLowerCase() === userEmail)
+          .map(i => ({
+            ...i,
+            id: i._id || i.id,
+            reportType: "lost"
+          }));
+
+        const foundReports = (Array.isArray(found) ? found : [])
+          .filter(i => String(i.userEmail || i.email || "").toLowerCase() === userEmail)
+          .map(i => ({
+            ...i,
+            id: i._id || i.id,
+            reportType: "found"
+          }));
+
+        this.reports = [...lostReports, ...foundReports].sort((a, b) => {
+          const aTime = new Date(a.createdAt || a.submittedAt || 0).getTime();
+          const bTime = new Date(b.createdAt || b.submittedAt || 0).getTime();
+          return bTime - aTime;
+        });
+
+      } catch (err) {
+        console.error("Load reports error:", err);
+        this.message = this.tr.loadFailed;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async updateUnread() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      try {
+        this.unreadCount = await getUnreadNotificationsCountAsync(user.email);
+      } catch {
+        this.unreadCount = 0;
+      }
+    },
+
+    async deleteReport(report) {
+      if (!confirm(this.tr.deleteConfirm)) return;
+
+      try {
+        const url = report.reportType === "lost"
+          ? `http://localhost:5000/api/lost-items/${report.id}`
+          : `http://localhost:5000/api/found-items/${report.id}`;
+
+        const res = await fetch(url, { method: "DELETE" });
+
+        if (!res.ok) {
+          throw new Error();
+        }
+
+        await this.loadReports();
+      } catch {
+        this.message = this.tr.deleteFailed;
+      }
+    },
+
+    logout() {
+      logoutUser();
+    }
+  }
+});
+</script>
+
+</body>
+</html>

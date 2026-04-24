@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foundly - Admin Found Reports</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="navbar">
+      <div class="logo">Foundly Admin</div>
+      <nav>
+        <a href="admin-dashboard.html">{{ tr.dashboard }}</a>
+        <a href="admin-lost-items.html">{{ tr.lostReports }}</a>
+        <a href="admin-found-items.html">{{ tr.foundReports }}</a>
+        <a href="match-records.html">{{ tr.matchRecords }}</a>
+        <a href="claim-verification.html">{{ tr.claimVerification }}</a>
+        <a href="admin-notifications.html">{{ tr.sendNotification }}</a>
+        <a href="#" @click.prevent="logout">{{ tr.logout }}</a>
+      </nav>
+    </header>
+
+    <div class="form-container">
+      <div class="form-header">
+        <h2>{{ tr.foundItemReports }}</h2>
+
+        <select v-model="currentLang" @change="applyLang" class="lang-dropdown">
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+
+      <input
+        type="text"
+        v-model="search"
+        :placeholder="tr.searchPlaceholder"
+      >
+
+      <p class="helper-text">
+        {{ tr.totalReports }}: <strong>{{ filteredFoundItems.length }}</strong>
+      </p>
+
+      <p v-if="loading" class="helper-text">{{ tr.loading }}</p>
+      <p v-if="message" :class="messageClass">{{ message }}</p>
+
+      <div v-if="!loading && filteredFoundItems.length === 0" class="empty-state">
+        <h3>{{ tr.noFoundReports }}</h3>
+      </div>
+
+      <div v-else class="records-grid">
+        <div class="card" v-for="item in filteredFoundItems" :key="item._id || item.id">
+          <h3>{{ item.itemName || tr.unnamedItem }}</h3>
+
+          <p><strong>{{ tr.color }}:</strong> {{ item.color || "-" }}</p>
+          <p><strong>{{ tr.place }}:</strong> {{ item.place || "-" }}</p>
+          <p><strong>{{ tr.date }}:</strong> {{ item.dateFound || item.date || "-" }}</p>
+          <p><strong>{{ tr.reportedBy }}:</strong> {{ item.userEmail || item.email || "-" }}</p>
+
+          <p>
+            <strong>{{ tr.contactMethod }}:</strong>
+            <span v-if="item.contactMethod === 'admin'">🏢 {{ tr.adminReception }}</span>
+            <span v-else>📞 {{ item.phone || "-" }}</span>
+          </p>
+
+          <p>
+            <strong>{{ tr.status }}:</strong>
+            <span class="badge" :class="getStatusBadgeClass(item.reportStatus)">
+              {{ translateStatus(item.reportStatus || "Pending") }}
+            </span>
+          </p>
+
+          <div v-if="item.image" class="image-preview-box">
+            <img :src="item.image" class="image-preview" alt="Found item image">
+          </div>
+
+          <div class="action-buttons">
+            <button
+              class="btn approve-btn"
+              @click="changeStatus(item._id || item.id, 'Accepted')"
+              :disabled="actionLoadingId === (item._id || item.id)"
+            >
+              {{ actionLoadingId === (item._id || item.id) ? tr.processing : tr.accept }}
+            </button>
+
+            <button
+              class="btn reject-btn"
+              @click="changeStatus(item._id || item.id, 'Rejected')"
+              :disabled="actionLoadingId === (item._id || item.id)"
+            >
+              {{ actionLoadingId === (item._id || item.id) ? tr.processing : tr.reject }}
+            </button>
+
+            <button
+              class="btn delete-btn"
+              @click="deleteItem(item._id || item.id)"
+              :disabled="actionLoadingId === (item._id || item.id)"
+            >
+              {{ actionLoadingId === (item._id || item.id) ? tr.processing : tr.delete }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    new Vue({
+      el: "#app",
+      data: {
+        currentLang: localStorage.getItem("foundlyLanguage") || "en",
+        translations: {
+          en: {
+            dashboard: "Dashboard",
+            lostReports: "Lost Reports",
+            foundReports: "Found Reports",
+            matchRecords: "Match Records",
+            claimVerification: "Claim Verification",
+            sendNotification: "Send Notification",
+            logout: "Logout",
+
+            foundItemReports: "Found Item Reports",
+            searchPlaceholder: "Search by item name, color, place, or email",
+            totalReports: "Total Reports",
+            loading: "Loading...",
+            noFoundReports: "No found item reports found.",
+            unnamedItem: "Unnamed Item",
+
+            color: "Color",
+            place: "Place",
+            date: "Date",
+            reportedBy: "Reported By",
+            status: "Status",
+
+            contactMethod: "Contact Method",
+            adminReception: "Submitted to Admin Reception",
+
+            pending: "Pending",
+            accepted: "Accepted",
+            rejected: "Rejected",
+
+            accept: "Accept",
+            reject: "Reject",
+            delete: "Delete",
+            processing: "Processing...",
+
+            deleteConfirm: "Delete this report?",
+            failedLoad: "Failed to load found reports.",
+            failedUpdate: "Failed to update report status.",
+            failedDelete: "Failed to delete found report.",
+            acceptedSuccess: "Found report accepted successfully.",
+            rejectedSuccess: "Found report rejected successfully.",
+            deletedSuccess: "Found report deleted successfully."
+          },
+          ar: {
+            dashboard: "لوحة التحكم",
+            lostReports: "بلاغات المفقودات",
+            foundReports: "بلاغات المعثورات",
+            matchRecords: "سجلات التطابق",
+            claimVerification: "التحقق من المطالبات",
+            sendNotification: "إرسال إشعار",
+            logout: "تسجيل الخروج",
+
+            foundItemReports: "بلاغات العناصر المعثور عليها",
+            searchPlaceholder: "ابحث باسم العنصر أو اللون أو المكان أو البريد الإلكتروني",
+            totalReports: "إجمالي البلاغات",
+            loading: "جارٍ التحميل...",
+            noFoundReports: "لم يتم العثور على بلاغات معثورات.",
+            unnamedItem: "عنصر بدون اسم",
+
+            color: "اللون",
+            place: "المكان",
+            date: "التاريخ",
+            reportedBy: "أُبلغ بواسطة",
+            status: "الحالة",
+
+            contactMethod: "طريقة التسليم",
+            adminReception: "تم التسليم إلى مكتب الإدارة",
+
+            pending: "قيد الانتظار",
+            accepted: "تم القبول",
+            rejected: "مرفوض",
+
+            accept: "قبول",
+            reject: "رفض",
+            delete: "حذف",
+            processing: "جارٍ المعالجة...",
+
+            deleteConfirm: "هل تريد حذف هذا البلاغ؟",
+            failedLoad: "فشل في تحميل بلاغات المعثورات.",
+            failedUpdate: "فشل في تحديث حالة البلاغ.",
+            failedDelete: "فشل في حذف بلاغ المعثورات.",
+            acceptedSuccess: "تم قبول بلاغ المعثورات بنجاح.",
+            rejectedSuccess: "تم رفض بلاغ المعثورات بنجاح.",
+            deletedSuccess: "تم حذف بلاغ المعثورات بنجاح."
+          }
+        },
+        foundItems: [],
+        search: "",
+        message: "",
+        messageClass: "success-msg",
+        loading: false,
+        actionLoadingId: null
+      },
+
+      computed: {
+        tr() {
+          return this.translations[this.currentLang];
+        },
+
+        filteredFoundItems() {
+          const term = this.search.toLowerCase().trim();
+          if (!term) return this.foundItems;
+
+          return this.foundItems.filter(item =>
+            String(item.itemName || "").toLowerCase().includes(term) ||
+            String(item.color || "").toLowerCase().includes(term) ||
+            String(item.place || "").toLowerCase().includes(term) ||
+            String(item.userEmail || item.email || "").toLowerCase().includes(term)
+          );
+        }
+      },
+
+      mounted() {
+        const isAdmin = localStorage.getItem("foundlyAdminLoggedIn") === "true";
+        this.applyLang();
+
+        if (!isAdmin) {
+          window.location.href = "admin-login.html";
+          return;
+        }
+
+        this.fetchFoundItems();
+      },
+
+      methods: {
+        applyLang() {
+          localStorage.setItem("foundlyLanguage", this.currentLang);
+          document.documentElement.dir = this.currentLang === "ar" ? "rtl" : "ltr";
+          document.documentElement.lang = this.currentLang;
+        },
+
+        translateStatus(status) {
+          if (status === "Accepted") return this.tr.accepted;
+          if (status === "Rejected") return this.tr.rejected;
+          return this.tr.pending;
+        },
+
+        async fetchFoundItems() {
+          this.loading = true;
+          this.message = "";
+
+          try {
+            const res = await fetch("http://localhost:5000/api/found-items");
+            const data = await res.json();
+
+            this.foundItems = Array.isArray(data) ? data : [];
+          } catch {
+            this.message = this.tr.failedLoad;
+            this.messageClass = "error-msg";
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        getStatusBadgeClass(status) {
+          if (status === "Accepted") return "badge-approved";
+          if (status === "Rejected") return "badge-rejected";
+          return "badge-pending";
+        },
+
+        async changeStatus(id, status) {
+          this.actionLoadingId = id;
+          this.message = "";
+
+          try {
+            const response = await fetch(`http://localhost:5000/api/found-items/${id}/status`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reportStatus: status })
+            });
+
+            if (!response.ok) {
+              throw new Error(this.tr.failedUpdate);
+            }
+
+            this.message = status === "Accepted" ? this.tr.acceptedSuccess : this.tr.rejectedSuccess;
+            this.messageClass = "success-msg";
+            await this.fetchFoundItems();
+          } catch {
+            this.message = this.tr.failedUpdate;
+            this.messageClass = "error-msg";
+          } finally {
+            this.actionLoadingId = null;
+          }
+        },
+
+        async deleteItem(id) {
+          if (!confirm(this.tr.deleteConfirm)) return;
+          this.actionLoadingId = id;
+          this.message = "";
+
+          try {
+            const response = await fetch(`http://localhost:5000/api/found-items/${id}`, {
+              method: "DELETE"
+            });
+
+            if (!response.ok) {
+              throw new Error(this.tr.failedDelete);
+            }
+
+            this.message = this.tr.deletedSuccess;
+            this.messageClass = "success-msg";
+            await this.fetchFoundItems();
+          } catch {
+            this.message = this.tr.failedDelete;
+            this.messageClass = "error-msg";
+          } finally {
+            this.actionLoadingId = null;
+          }
+        },
+
+        logout() {
+          logoutAdmin();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

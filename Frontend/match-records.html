@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Match Records</title>
+
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+</head>
+
+<body>
+<div id="app">
+
+<header class="navbar">
+  <div class="logo">{{ isAdmin ? "Foundly Admin" : "Foundly" }}</div>
+  <nav>
+    <template v-if="isAdmin">
+      <a href="admin-dashboard.html">Dashboard</a>
+      <a href="admin-lost-items.html">Lost Reports</a>
+      <a href="admin-found-items.html">Found Reports</a>
+      <a href="match-records.html">Match Records</a>
+      <a href="claim-verification.html">Claim Verification</a>
+      <a href="admin-notifications.html">Send Notification</a>
+    </template>
+
+    <template v-else>
+      <a href="user-dashboard.html">Dashboard</a>
+      <a href="my-reports.html">My Reports</a>
+      <a href="report-lost.html">Report Lost Item</a>
+      <a href="report-found.html">Report Found Item</a>
+      <a href="notifications.html">Notifications</a>
+      <a href="match-records.html">Match Records</a>
+    </template>
+
+    <a href="#" @click.prevent="logout">Logout</a>
+  </nav>
+</header>
+
+<section class="reports-shell">
+
+<h1>Match Records</h1>
+
+<p v-if="loading">Loading matches...</p>
+
+<div v-if="!loading && matches.length === 0" class="empty-state">
+  No matches found
+</div>
+
+<div class="records-grid">
+
+<div class="card" v-for="match in matches" :key="match.id">
+
+<h3>{{ match.lost.itemName }} ↔ {{ match.found.itemName }}</h3>
+
+<div class="score-circle-wrapper">
+  <div class="score-circle" :style="getScoreCircleStyle(match.score)">
+    <div class="score-circle-inner">
+      <div class="score-value">{{ match.score }}%</div>
+    </div>
+  </div>
+</div>
+
+<p><strong>Lost Color:</strong> {{ match.lost.color || "-" }}</p>
+<p><strong>Lost Place:</strong> {{ match.lost.place || "-" }}</p>
+<p><strong>Found Color:</strong> {{ match.found.color || "-" }}</p>
+<p><strong>Found Place:</strong> {{ match.found.place || "-" }}</p>
+
+<div v-if="!isAdmin">
+  <a
+    v-if="!isClaimed(match.found._id || match.found.id)"
+    :href="'claim-item.html?itemId=' + (match.found._id || match.found.id) + '&type=found'"
+    class="btn btn-claim"
+  >
+    Claim Item
+  </a>
+
+  <button v-else class="btn" disabled>
+    Already Claimed
+  </button>
+</div>
+
+</div>
+</div>
+
+</section>
+</div>
+
+<script src="script.js"></script>
+
+<script>
+new Vue({
+  el: "#app",
+
+  data: {
+    matches: [],
+    allClaims: [],
+    loading: true,
+    isAdmin: false
+  },
+
+  async mounted() {
+    const user = getCurrentUser();
+    const adminLoggedIn = localStorage.getItem("foundlyAdminLoggedIn") === "true";
+
+    if (!user && !adminLoggedIn) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    this.isAdmin = !user && adminLoggedIn;
+
+    await this.loadData();
+  },
+
+  methods: {
+    async parseJson(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return [];
+      }
+    },
+
+    async loadData() {
+      try {
+        const [lostRes, foundRes, claimRes] = await Promise.all([
+          fetch("http://localhost:5000/api/lost-items"),
+          fetch("http://localhost:5000/api/found-items"),
+          fetch("http://localhost:5000/api/claims")
+        ]);
+
+        const lost = await this.parseJson(lostRes);
+        const found = await this.parseJson(foundRes);
+        this.allClaims = await this.parseJson(claimRes);
+
+        this.matches = this.generateMatches(lost, found);
+
+      } catch (e) {
+        console.error(e);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    generateMatches(lost, found) {
+      const matches = [];
+
+      lost.forEach(l => {
+        found.forEach(f => {
+          const lName = String(l.itemName || "").toLowerCase().trim();
+          const fName = String(f.itemName || "").toLowerCase().trim();
+          const lColor = String(l.color || "").toLowerCase().trim();
+          const fColor = String(f.color || "").toLowerCase().trim();
+          const lPlace = String(l.place || "").toLowerCase().trim();
+          const fPlace = String(f.place || "").toLowerCase().trim();
+
+          const sameItem =
+            lName &&
+            fName &&
+            (
+              lName === fName ||
+              lName.includes(fName) ||
+              fName.includes(lName)
+            );
+
+          if (!sameItem) return;
+
+          let score = 50;
+
+          if (lColor && fColor && lColor === fColor) score += 25;
+          if (lPlace && fPlace && lPlace === fPlace) score += 25;
+
+          matches.push({
+            id: (l._id || l.id) + "-" + (f._id || f.id),
+            lost: l,
+            found: f,
+            score: Math.min(score, 100)
+          });
+        });
+      });
+
+      return matches.sort((a, b) => b.score - a.score);
+    },
+
+    getScoreCircleStyle(score) {
+      let color = "#ef4444";
+
+      if (score >= 75) {
+        color = "#22c55e";
+      } else if (score >= 50) {
+        color = "#f59e0b";
+      }
+
+      return {
+        background: `conic-gradient(${color} ${score}%, #e5e7eb ${score}%)`
+      };
+    },
+
+    isClaimed(itemId) {
+      const user = getCurrentUser();
+      if (!user) return false;
+
+      return this.allClaims.some(c =>
+        String(c.itemId) === String(itemId) &&
+        String(c.userEmail || "").toLowerCase() === String(user.email || "").toLowerCase() &&
+        (c.status === "Pending" || c.status === "Approved")
+      );
+    },
+
+    logout() {
+      if (this.isAdmin) {
+        logoutAdmin();
+      } else {
+        logoutUser();
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
